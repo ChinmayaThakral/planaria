@@ -1,0 +1,16 @@
+name: Feature or improvement
+description: Something Planaria could do that it does not do today.
+labels: ["type: feature", "status: triage"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Who it helps, and how you do it today
+    validations:
+      required: true

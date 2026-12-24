@@ -1,0 +1,17 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    labels: ["type: chore"]
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    labels: ["type: chore"]
+    cooldown:
+      default-days: 14   # a release that is two weeks old has been looked at by others (security fixes are not delayed)
+    groups:
+      framework:
+        patterns: ["next", "react", "react-dom"]

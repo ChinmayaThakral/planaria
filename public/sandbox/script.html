@@ -1,0 +1,158 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Script</title>
+<script>
+// Runs one snippet in a worker: no page, no network, no storage, and the app can end it at any time.
+(() => {
+  const app = window.parent;
+  // Lets a snippet import the workspace's own files. Module syntax is rewritten to plain functions,
+  // because there is no network or server here to load modules from.
+  const plain = (code) => {
+    const names = (list) => list.replace(/\s+as\s+/g, ': ');
+    return code
+      .replace(/^#!.*/, '//')
+      .replace(/^[ \t]*import\s+([\w$]+)\s*,\s*\{([^}]*)\}\s*from\s*(['"][^'"\n]+['"]);?/gm, (m, d, n, s) => `const { default: ${d}, ${names(n)} } = require(${s});`)
+      .replace(/^[ \t]*import\s*\{([^}]*)\}\s*from\s*(['"][^'"\n]+['"]);?/gm, (m, n, s) => `const { ${names(n)} } = require(${s});`)
+      .replace(/^[ \t]*import\s*\*\s*as\s+([\w$]+)\s+from\s*(['"][^'"\n]+['"]);?/gm, 'const $1 = require($2);')
+      .replace(/^[ \t]*import\s+([\w$]+)\s+from\s*(['"][^'"\n]+['"]);?/gm, 'const $1 = require($2).default ?? require($2);')
+      .replace(/^[ \t]*import\s*(['"][^'"\n]+['"]);?/gm, 'require($1);')
+      .replace(/\bimport\s*\(/g, 'importFile(')
+      .replace(/^[ \t]*export\s+default\s+(async\s+)?function\s*(\*?)\s*([\w$]+)/gm, 'exports.default = $3; $1function $2$3')
+      .replace(/^[ \t]*export\s+default\s+/gm, 'exports.default = ')
+      .replace(/^[ \t]*export\s+(async\s+)?function\s*(\*?)\s*([\w$]+)/gm, 'exports.$3 = $3; $1function $2$3')
+      .replace(/^[ \t]*export\s+class\s+([\w$]+)/gm, 'const $1 = exports.$1 = class $1')
+      .replace(/^[ \t]*export\s+(const|let|var)\s+([\w$]+)\s*=/gm, '$1 $2 = exports.$2 =')
+      .replace(/^[ \t]*export\s*\*\s*from\s*(['"][^'"\n]+['"]);?/gm, 'Object.assign(exports, require($1));')
+      .replace(/^[ \t]*export\s*\{([^}]*)\}\s*from\s*(['"][^'"\n]+['"]);?/gm, (m, n, s) => n.split(',').map((x) => x.trim().split(/\s+as\s+/)).filter(([a]) => a).map(([a, b]) => `exports.${b || a} = require(${s}).${a};`).join(' '))
+      .replace(/^[ \t]*export\s*\{([^}]*)\};?/gm, (m, n) => n.split(',').map((x) => x.trim().split(/\s+as\s+/)).filter(([a]) => a).map(([a, b]) => `exports.${b || a} = ${a};`).join(' '));
+  };
+  // Weak models write loops that never end, and those can fill gigabytes within seconds. Every while and for gets a
+  // small check in its condition. Strings, comments and patterns are skipped, and code that looks odd stays as it is.
+  const watched = (code) => {
+    const at = []; // where to insert, and what
+    const open = []; // open brackets: { c, loop, semis, from }
+    let last = ''; // the last piece of real code, to tell a pattern from a division
+    for (let i = 0; i < code.length; i++) {
+      const c = code[i];
+      if (/\s/.test(c)) continue;
+      const two = code.slice(i, i + 2);
+      if (two === '//') { i = code.indexOf('\n', i); if (i < 0) break; continue; }
+      if (two === '/*') { i = code.indexOf('*/', i + 2); if (i < 0) return code; i++; continue; }
+      if (c === '"' || c === "'") { for (i++; i < code.length && code[i] !== c; i++) if (code[i] === '\\') i++; last = 'x'; continue; }
+      if (c === '`' || (c === '}' && open.at(-1)?.c === '${')) {
+        if (c === '}') open.pop();
+        for (i++; i < code.length && code[i] !== '`'; i++) { if (code[i] === '\\') i++; else if (code[i] === '$' && code[i + 1] === '{') { open.push({ c: '${' }); i++; break; } }
+        last = open.at(-1)?.c === '${' && code[i] === '{' ? '(' : 'x';
+        continue;
+      }
+      if (c === '/' && (!last || /^(?:[(,=:[!&|?{};+\-*%~^<>]|return|typeof|case|in|of|do|else|void|delete|throw|new|await|yield)$/.test(last))) {
+        let set = false;
+        for (i++; i < code.length && (code[i] !== '/' || set); i++) { if (code[i] === '\\') i++; else if (code[i] === '[') set = true; else if (code[i] === ']') set = false; else if (code[i] === '\n') return code; }
+        last = 'x';
+        continue;
+      }
+      if (/[\w$]/.test(c) || c.charCodeAt(0) > 127) { const from = i; while (i + 1 < code.length && (/[\w$]/.test(code[i + 1]) || code.charCodeAt(i + 1) > 127)) i++; const word = code.slice(from, i + 1); last = last === '.' ? 'x' : /^(while|for|return|typeof|case|in|of|do|else|void|delete|throw|new|await|yield)$/.test(word) ? word : 'x'; continue; }
+      if (c === '(' || c === '[' || c === '{') { const loop = c === '(' && (last === 'while' || last === 'for') ? last : ''; open.push({ c, loop, semis: 0 }); if (loop === 'while') at.push([i + 1, 'ticking(), ']); last = c; continue; }
+      if (c === ')' || c === ']' || c === '}') { if (!open.pop()) return code; last = c === '}' ? '}' : 'x'; continue; }
+      if (c === ';' && open.at(-1)?.loop === 'for') { if (!open.at(-1).semis++) at.push([i + 1, /^(?:\s|\/\*[^]*?\*\/)*;/.test(code.slice(i + 1, i + 200)) ? ' ticking(), true' : ' ticking(), ']); }
+      last = c;
+    }
+    if (open.length) return code;
+    let out = '';
+    let from = 0;
+    for (const [i, text] of at) { out += code.slice(from, i) + text; from = i; }
+    return out + code.slice(from);
+  };
+  const inWorker = (plain, watched) => {
+    const lines = [];
+    const show = (v) => {
+      if (typeof v === 'string') return v;
+      if (v instanceof Error) return v.name === 'Error' ? v.message : `${v.name}: ${v.message}`;
+      if (typeof v === 'function' || typeof v === 'symbol' || typeof v === 'bigint' || v === undefined) return String(v);
+      let seen = new WeakSet();
+      try {
+        const replacer = (k, x) => {
+          if (typeof x === 'bigint') return `${x}n`;
+          if (x instanceof Map || x instanceof Set) return [...x];
+          if (x && typeof x === 'object') { if (seen.has(x)) return '[circular]'; seen.add(x); }
+          return x;
+        };
+        const short = JSON.stringify(v, replacer) ?? String(v);
+        if (short.length < 160) return short;
+        seen = new WeakSet();
+        return JSON.stringify(v, replacer, 2);
+      } catch { return String(v); }
+    };
+    for (const level of ['log', 'info', 'warn', 'error', 'debug']) {
+      console[level] = (...args) => { if (lines.length < 2000) lines.push((level === 'error' || level === 'warn' ? `[${level}] ` : '') + args.map(show).join(' ')); };
+    }
+    // Names the place of an error: file, line and the line itself. Without it a model can only guess.
+    const named = (path) => (/^[\w./-]+$/.test(path) ? `\n//# sourceURL=${path}` : '');
+    const lineIn = (err, name) => { const m = new RegExp(`(?:^|[\\s(@/])${name.replace(/[.\\-]/g, '\\$&')}:(\\d+)`, 'm').exec(String(err?.stack || '').replace(/^.*?(?=\n)/, '')); return m ? Number(m[1]) : 0; };
+    let extra = 0; // lines the browser puts in front of a function made from text
+    try { new Function(`throw new Error()${named('probe.js')}`)(); } catch (err) { extra = Math.max(0, lineIn(err, 'probe.js') - 1); }
+    const place = (err, sources) => {
+      let best = '';
+      let at = Infinity;
+      for (const [name, text] of sources) {
+        const line = lineIn(err, name) - extra;
+        const spot = String(err?.stack || '').indexOf(`${name}:`);
+        const src = text.split('\n')[line - 1]?.trim();
+        if (line > 0 && src && spot < at) { at = spot; best = `\n    in ${name === 'snippet.js' ? 'this snippet' : name}, line ${line}: ${src.slice(0, 200)}`; }
+      }
+      return best;
+    };
+    const build = (Kind, names, body, name) => { try { return new Kind(...names, watched(body) + named(name)); } catch { return new Kind(...names, body + named(name)); } };
+    let laps = 0;
+    let until = 0;
+    self.ticking = () => { if (++laps % 20_000 === 0) { until ||= Date.now() + 1500; if (Date.now() > until) throw new Error('This loop did not end, so it was stopped'); } };
+    onmessage = async (e) => {
+      const { code, files } = e.data;
+      const Async = (async () => {}).constructor;
+      const loaded = new Map();
+      const need = (from) => (ref) => {
+        const parts = /^\.{1,2}\//.test(ref) ? from.split('/').slice(0, -1) : [];
+        for (const p of ref.split('/')) { if (p === '..') parts.pop(); else if (p && p !== '.') parts.push(p); }
+        const base = parts.join('/');
+        const path = [base, `${base}.js`, `${base}.mjs`, `${base}.cjs`, `${base}.json`, `${base}/index.js`].find((p) => Object.hasOwn(files, p));
+        if (!path) throw new Error(`Cannot find ${ref}. Files here: ${Object.keys(files).join(', ') || 'none'}`);
+        if (loaded.has(path)) return loaded.get(path).exports;
+        const module = { exports: {} };
+        loaded.set(path, module);
+        if (path.endsWith('.json')) module.exports = JSON.parse(files[path]);
+        else {
+          try { build(Function, ['module', 'exports', 'require', 'importFile'], plain(files[path]), path).call(module.exports, module, module.exports, need(path), async (r) => need(path)(r)); } catch (err) { throw err.placed ? err : Object.assign(new Error(`${path}: ${err.name === 'Error' ? '' : `${err.name}: `}${err.message}${place(err, Object.entries(files))}`), { placed: true }); }
+        }
+        return module.exports;
+      };
+      const args = [need(''), async (r) => need('')(r), { exports: {} }, {}, (p) => (Object.hasOwn(files, p) ? files[p] : null)];
+      const make = (body) => build(Async, ['require', 'importFile', 'module', 'exports', 'readFile'], body, 'snippet.js');
+      const src = plain(code);
+      try {
+        let value;
+        let run;
+        try { run = make(`return (${src}\n)`); } catch { run = make(src); }
+        value = await run(...args);
+        postMessage({ lines, value: value === undefined ? null : show(value), idle: typeof value === 'function' && !lines.length });
+      } catch (err) { postMessage({ lines, error: show(err) + (err?.placed ? '' : place(err, [...Object.entries(files), ['snippet.js', src]])) }); }
+    };
+  };
+  addEventListener('message', (e) => {
+    if (e.source !== app || e.data?.planaria !== 'run') return;
+    const start = (source) => new Worker(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })));
+    const send = (data) => { worker.terminate(); app.postMessage({ planaria: 'result', ...data }, '*'); };
+    if (e.data.check) {
+      // Only asks whether the file parses. Nothing in it runs: a script with a syntax error never starts, and a
+      // correct one stops at the first statement. The line numbers stay those of the file.
+      const worker = start(`throw 0; async function file() { ${plain(String(e.data.code))}\n}`);
+      worker.onerror = (err) => { err.preventDefault(); worker.terminate(); app.postMessage({ planaria: 'result', lines: [], value: /SyntaxError/.test(err.message) ? `${err.lineno}:${err.message.replace(/^.*?SyntaxError:\s*/, '')}` : null }, '*'); };
+      return;
+    }
+    const worker = start(`(${inWorker})(${plain}, ${watched})`);
+    worker.onmessage = (m) => send(m.data);
+    worker.onerror = (err) => { err.preventDefault(); send({ lines: [], error: err.message || 'The script could not start.' }); };
+    worker.postMessage({ code: String(e.data.code), files: e.data.files || {} });
+  }, { once: true });
+  app.postMessage({ planaria: 'ready' }, '*');
+})();
+</script>

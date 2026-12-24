@@ -1,0 +1,32 @@
+# A tag such as v0.1.0 builds the package, tests exactly that package, and puts it on the release page. That file is
+# what the README tells people to install.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - name: The tag is the version
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: npm run check
+      - run: npm install --no-save --ignore-scripts playwright && npx playwright install --with-deps chromium
+      - run: npm run package
+      - run: npm test
+        env:
+          PLANARIA_DIST: '1'
+      - run: npm pack && mv planaria-code-*.tgz planaria.tgz && sha256sum planaria.tgz | tee planaria.tgz.sha256
+      - run: gh release create "$GITHUB_REF_NAME" planaria.tgz planaria.tgz.sha256 --verify-tag --title "Planaria $GITHUB_REF_NAME" --notes-file <(node scripts/release-notes.mjs)
+        env:
+          GH_TOKEN: ${{ github.token }}

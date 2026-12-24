@@ -1,0 +1,38 @@
+name: Something got lost in a switch
+description: The next model did not know something that happened before. The bug this project exists to prevent.
+labels: ["type: bug", "area: handover", "status: triage"]
+body:
+  - type: input
+    id: before
+    attributes:
+      label: The model before, and where it runs
+      placeholder: huihui_ai/deepseek-r1-abliterated:14b, Ollama on a Mac mini
+    validations:
+      required: true
+  - type: input
+    id: after
+    attributes:
+      label: The model after
+      placeholder: Claude Opus 5.6 through Claude Code
+    validations:
+      required: true
+  - type: textarea
+    id: missing
+    attributes:
+      label: What did it not know, or do again?
+    validations:
+      required: true
+  - type: input
+    id: line
+    attributes:
+      label: What did the line under the conversation say?
+      placeholder: goes on from here with everything, word for word - 78 messages and 103 steps
+  - type: textarea
+    id: settings
+    attributes:
+      label: Anything switched on under "Several models on one job" in the Context tab
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: At the end of Settings, or `planaria --version`.

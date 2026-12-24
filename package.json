@@ -1,0 +1,61 @@
+{
+  "name": "planaria-code",
+  "version": "0.1.0",
+  "description": "Switch AI models in the middle of a project without losing context. A local coding agent for DeepSeek, Qwen and other models on Ollama, for your Claude and ChatGPT plans, and any API.",
+  "keywords": [
+    "ai",
+    "ai-agent",
+    "coding-agent",
+    "ai-coding",
+    "llm",
+    "local-llm",
+    "ollama",
+    "lm-studio",
+    "deepseek",
+    "deepseek-r1",
+    "abliterated",
+    "uncensored",
+    "qwen",
+    "claude",
+    "claude-code",
+    "chatgpt",
+    "codex",
+    "openrouter",
+    "agent-client-protocol",
+    "context"
+  ],
+  "homepage": "https://github.com/ChinmayaThakral/planaria#readme",
+  "bugs": "https://github.com/ChinmayaThakral/planaria/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ChinmayaThakral/planaria.git"
+  },
+  "license": "MIT",
+  "author": "Chinmaya Thakral (https://github.com/ChinmayaThakral)",
+  "type": "module",
+  "bin": {
+    "planaria": "bin/planaria.mjs"
+  },
+  "files": [
+    "bin",
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "scripts": {
+    "dev": "NEXT_TELEMETRY_DISABLED=1 next dev -H 127.0.0.1 -p 8766",
+    "build": "NEXT_TELEMETRY_DISABLED=1 next build",
+    "start": "NEXT_TELEMETRY_DISABLED=1 next start -H 127.0.0.1 -p 8766",
+    "start:test": "NEXT_TELEMETRY_DISABLED=1 next start -H 127.0.0.1 -p 8767",
+    "test": "node testing/run.mjs",
+    "package": "node scripts/package.mjs",
+    "check": "node scripts/check-conventions.mjs",
+    "assets": "node scripts/make-brand-assets.mjs"
+  },
+  "devDependencies": {
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

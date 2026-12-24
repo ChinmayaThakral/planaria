@@ -1,0 +1,8 @@
+node_modules/
+.next/
+.next-package/
+dist/
+*.tgz
+.DS_Store
+*.local
+.env*

@@ -1,0 +1,70 @@
+'use client';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import * as core from '../lib/core.js';
+import { Icon } from './icons.js';
+
+const money = (perToken) => { const n = perToken * 1e6; return n === 0 ? 'free' : `$${n < 0.1 ? n.toFixed(3) : n < 10 ? n.toFixed(2) : n.toFixed(0)}`; };
+const size = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(n % 1e6 ? 1 : 0)}M` : `${Math.round(n / 1000)}k`);
+
+// A menu that opens upwards and stays inside the window.
+export function Above({ className = '', ...rest }) {
+  const box = useRef(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    const { bottom, height, right } = el.getBoundingClientRect();
+    if (height > bottom - 10) el.style.maxHeight = `${Math.max(140, bottom - 10)}px`;
+    if (right > window.innerWidth - 8) el.style.left = `${el.offsetLeft - (right - window.innerWidth + 8)}px`;
+  });
+  return <div ref={box} className={`menu above ${className}`} {...rest} />;
+}
+
+export default function ModelPicker({ s }) {
+  const open = core.state.ui.menu === 'model';
+  return (
+    <div className="pill-wrap">
+      <button className={`pill${s.model ? '' : ' wanted'}`} data-testid="pill-model" aria-haspopup="dialog" aria-expanded={open} onClick={() => core.toggleMenu('model')} title={s.model ? `${s.model.id} on ${core.provider(s.model.provider)?.name || 'a removed machine'}` : undefined}><Icon name="chip" size={14} /><span className="pill-text">{core.modelLabel(s.model)}</span></button>
+      {open && <Above className="models" data-testid="menu-model"><ModelList chosen={s.model} onPick={(m) => core.pickModel(m, s)} /></Above>}
+    </div>
+  );
+}
+
+// The list on its own, also used to choose a planner and for the bench.
+export function ModelList({ chosen, onPick, many = null }) {
+  const { state } = core;
+  const [find, setFind] = useState('');
+  useEffect(() => { core.loadAllModels(); }, []);
+  const words = find.toLowerCase().split(/\s+/).filter(Boolean);
+  const fits = (m, p) => { const t = `${m.name} ${m.id} ${p.name}`.toLowerCase(); return words.every((w) => t.includes(w)); };
+  const recent = words.length || many ? [] : state.settings.recent.map((m) => ({ m, info: core.findModel(m), p: core.provider(m.provider) })).filter((x) => x.info && x.p);
+  const is = (p, m) => (many ? many.some((x) => x.provider === p.id && x.id === m.id) : chosen?.provider === p.id && chosen?.id === m.id);
+  const row = (p, m, from) => (
+    <button key={`${from}${p.id}${m.id}`} className={`model${is(p, m) ? ' on' : ''}`} data-testid="model-option" data-model={m.id} role={many ? 'checkbox' : undefined} aria-checked={many ? is(p, m) : undefined} onClick={() => onPick({ provider: p.id, id: m.id })}>
+      <span className="model-name">{m.name}{from === 'r' && <span className="quiet"> on {p.name}</span>}</span>
+      <span className="model-facts">{m.tools === false && <span>text tools</span>}{m.vision && <span>sees images</span>}{m.facts && <span>{m.facts}</span>}{m.context && <span>{size(m.context)}</span>}{m.priceIn !== null && m.priceIn !== undefined && <span>{m.priceIn === 0 && !m.priceOut ? 'free' : `${money(m.priceIn)} in, ${money(m.priceOut || 0)} out`}</span>}</span>
+    </button>
+  );
+  return (
+    <>
+      <label className="model-search"><Icon name="search" size={14} /><input autoFocus value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search models" data-testid="model-search" aria-label="Search models" /><button className="icon-button" title="Check all machines again" aria-label="Refresh" data-testid="model-refresh" onClick={() => core.loadAllModels(true)}><Icon name="refresh" size={14} /></button></label>
+      <div className="model-list">
+        {recent.length > 0 && <div className="model-group"><p className="model-head">Recent</p>{recent.map(({ m, info, p }) => row(p, { ...info, id: m.id }, 'r'))}</div>}
+        {state.providers.filter((p) => !(many && p.kind === 'agent')).sort((a, b) => Boolean(a.builtin) - Boolean(b.builtin)).map((p) => {
+          const got = state.models[p.id];
+          if (!core.hasKey(p)) return words.length ? null : <div key={p.id} className="model-group" data-testid={`no-key-${p.id}`}><p className="model-head">{p.name}</p><div className="notice small">{p.kind === 'chatgpt' ? 'Not signed in. ' : 'No key yet. '}<button className="linkish" data-testid="notice-settings" onClick={() => core.openDialog('settings')}>Open settings</button></div></div>;
+          const all = (got?.models || []).filter((m) => fits(m, p));
+          if (words.length && !all.length) return null;
+          return (
+            <div key={p.id} className="model-group">
+              <p className="model-head">{p.name}{p.kind === 'agent' && <span className="quiet">{p.plan || 'on this computer'}</span>}{got?.loading ? <span className="quiet">checking</span> : got?.error ? <span className="bad">not reachable</span> : got?.ms !== undefined ? <span className="quiet">{got.ms} ms</span> : null}</p>
+              {got?.error && !got.loading && <p className="model-error">{got.error}</p>}
+              {all.slice(0, 80).map((m) => row(p, m, 'l'))}
+              {all.length > 80 && <p className="model-more">{all.length - 80} more. Type to narrow it down.</p>}
+              {p.kind === 'ollama' && !words.length && !many && got?.models && !got.error && <button className="linkish get" data-testid="get-model" onClick={() => core.openDialog('get-model', { machine: p.id })}>Get a model, with DeepSeek without refusals first</button>}
+            </div>
+          );
+        })}
+        {!words.length && !many && <button className="linkish add-machine" data-testid="add-machine" onClick={() => core.openDialog('machine')}>Add one of your machines</button>}
+      </div>
+    </>
+  );
+}

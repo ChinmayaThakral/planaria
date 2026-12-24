@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security problem
+    url: https://github.com/ChinmayaThakral/planaria/blob/main/SECURITY.md
+    about: Report a hole in private, as SECURITY.md describes, never in a public issue.
+  - name: A model does not use its tools
+    url: https://github.com/ChinmayaThakral/planaria/blob/main/docs/deepseek.md
+    about: Why that happens with DeepSeek on Ollama, and what Planaria does about it.

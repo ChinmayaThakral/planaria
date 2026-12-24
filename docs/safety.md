@@ -1,0 +1,27 @@
+# Safety
+
+This app runs commands on your computer because a model asked for them. Here is what stands between the two, and what does not.
+
+## What protects you
+
+- **Websites cannot reach the server.** It listens on 127.0.0.1 and refuses every request with a foreign host or origin, without the app's header, or that came through a tunnel.
+- **Other programs cannot use it either.** The `planaria` command gives your browser a secret pass, through a code that works once. Another account on the same computer, a container or a sandboxed app can reach the port, but gets nothing without the pass. The pass is in `~/.planaria/server.pass`, which only your account can read.
+- **Your ChatGPT sign-in never reaches the browser.** The local server keeps it in `~/.planaria/chatgpt.json`, which only your account can read, and sends it to OpenAI alone. Sign out in Settings, or cut the app off in ChatGPT's own settings.
+- **Keys stay in this browser.** They go only to the service they belong to, never to the local server, a log, an export or the model. Settings shows the last four characters.
+- **Files stay inside the folder you opened**, also when links point elsewhere. `/` and your home folder cannot be opened.
+- **Some things always ask**, even after "Always allow": deleting, sending data out, reading files that hold keys, administrator rights, and web addresses the model made up. Only Bypass skips that.
+- **Pages and scripts a model writes run in a sealed frame**, without access to the app, your files or, unless you allow it, the internet.
+- **What held keys is not passed around.** The output of a step that read passwords or keys stays with the service you allowed it for. After a swap to another hosted model it is left out, and the values are covered wherever they were repeated.
+- **No telemetry, no accounts, no extra packages.** Next.js and React are all there is. Connectors for agents are installed only when you press Connect, in a fixed version and without their install scripts.
+
+## What it cannot do for you
+
+- **An approved command runs with your full rights.** There is no container around it. Read a command before you allow it, and use Bypass only on a machine you could afford to lose.
+- **Agents such as Claude Code run with your rights and follow their own settings.** What they ask for, this app asks you. What you have allowed them for good in their own settings, they do without asking. If a project brings settings for them, you see those first, because they can start programs. This app's rules about files with keys do not bind them.
+- **What a model reads goes to whoever runs that model.** On your own machines nothing leaves. For OpenRouter there is a setting to use only hosts that do not keep or train on your data. A helper, a planner and the models on your "not available" list get the whole conversation too, so choose them with that in mind.
+- **Keys and sessions are not encrypted in the browser's storage.** Someone who can use your account on this computer can read them. So could a program that already runs on your computer and takes over port 8766 while the app is off.
+- **Abliterated models refuse nothing.** That includes harmful orders hidden in a web page or a file. Keep them in "Ask before changes". The app says so again before you turn approvals off for one. [Measured here](deepseek.md#measured-here).
+
+Give each service its own key with a low spending limit, so a leaked key costs little.
+
+If you start the app by hand (`npm start`) instead of with the command, there is no pass. That is fine on a computer only you use. Plans and agents are off then, because any program on the computer could spend them.

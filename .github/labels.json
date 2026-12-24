@@ -1,0 +1,20 @@
+[
+  {"name": "type: feature", "color": "D97757", "description": "New capability or improvement"},
+  {"name": "type: bug", "color": "D9534F", "description": "Something does not work as documented"},
+  {"name": "type: docs", "color": "B9AFA3", "description": "README and documentation"},
+  {"name": "type: chore", "color": "8C8176", "description": "Maintenance, tooling, dependencies"},
+  {"name": "type: result", "color": "E3B45C", "description": "Numbers from somebody's own bench"},
+  {"name": "area: handover", "color": "2A1F1A", "description": "What the next model gets, and what it misses"},
+  {"name": "area: models", "color": "2A1F1A", "description": "Servers, formats, tool calls, downloads"},
+  {"name": "area: agents", "color": "2A1F1A", "description": "Claude Code, Codex and others"},
+  {"name": "area: interface", "color": "2A1F1A", "description": "What you see"},
+  {"name": "area: bench", "color": "2A1F1A", "description": "Tasks, setups, counting"},
+  {"name": "area: security", "color": "B60205", "description": "The guard, keys, approvals, planted orders"},
+  {"name": "size: s", "color": "EDEDED", "description": "An evening"},
+  {"name": "size: m", "color": "D4D4D4", "description": "A few evenings"},
+  {"name": "size: l", "color": "BDBDBD", "description": "More than that. Consider splitting"},
+  {"name": "status: triage", "color": "FBCA04", "description": "Needs a first look"},
+  {"name": "question", "color": "A995D8", "description": "Somebody wants to know something"},
+  {"name": "good first issue", "color": "7057FF", "description": "Good for newcomers"},
+  {"name": "help wanted", "color": "008672", "description": "Extra attention is needed"}
+]

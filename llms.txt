@@ -1,0 +1,25 @@
+# Planaria
+
+> A coding agent for your own computer that lets you switch AI models in the middle of a project. The next model gets
+> the whole conversation, word for word, instead of starting fresh or reading a summary. Works with DeepSeek, Qwen and
+> other models on Ollama, LM Studio and vLLM, with the Claude, ChatGPT and other plans people already pay for, and with
+> any OpenAI-compatible API. Open source, MIT licence, runs locally, no telemetry.
+
+Install (Node.js 20.9 or newer, macOS or Linux, Windows through WSL), then run it in a project folder:
+
+    npm install -g https://github.com/ChinmayaThakral/planaria/releases/latest/download/planaria.tgz
+    planaria .
+
+## Documentation
+
+- [README](README.md): what it is, how to start, how it compares, where it stands
+- [DeepSeek without refusals](docs/deepseek.md): abliterated DeepSeek as a coding agent, why DeepSeek R1 on Ollama never sees its tools, which size fits which memory
+- [Connecting models](docs/models.md): plans, machines, keys, Tailscale, continuing sessions from other agents
+- [What a model gets to see](docs/context.md): switching models, every step or results first, rescue, second look, loading a whole project
+- [Your own benchmark](docs/bench.md): the built-in bench and how to read its numbers
+- [Safety](docs/safety.md): what protects you, and what does not
+
+## For contributors
+
+- [AGENTS.md](AGENTS.md): what each part of the code does and the rules that must not break
+- [CONTRIBUTING.md](CONTRIBUTING.md): setup, tests, house rules

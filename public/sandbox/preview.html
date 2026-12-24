@@ -1,0 +1,44 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Preview</title>
+<script>
+// Receives one page from the app and shows it. This frame has no access to the app, its storage or its server.
+// The response headers cut it off from the network. The rest closes the one gap headers leave open: direct
+// connections (WebRTC), which a nested frame could otherwise still make.
+(() => {
+  const app = window.parent;
+  for (const name of Object.getOwnPropertyNames(window)) {
+    if (/^(webkit|moz)?RTC|^WebTransport/.test(name)) Object.defineProperty(window, name, { value: undefined, writable: false, configurable: false });
+  }
+  // Nested frames are taken out in the same step they appear, before anything in them can load.
+  const FRAMES = 'iframe, frame, object, embed, fencedframe, portal';
+  const Watcher = MutationObserver;
+  const clean = (node) => { if (node.nodeType !== 1) return; if (node.matches(FRAMES)) node.remove(); else for (const f of node.querySelectorAll(FRAMES)) f.remove(); };
+  const watch = (root) => new Watcher((list) => { for (const m of list) m.addedNodes.forEach(clean); }).observe(root, { childList: true, subtree: true });
+  const attach = Element.prototype.attachShadow;
+  Element.prototype.attachShadow = function attachShadow(options) { const root = attach.call(this, options); watch(root); return root; };
+  const noShadow = (html) => String(html).replace(/shadowrootmode/gi, 'data-was-shadow');
+  for (const [proto, name] of [[Element.prototype, 'setHTMLUnsafe'], [ShadowRoot.prototype, 'setHTMLUnsafe']]) {
+    const set = proto[name];
+    if (set) proto[name] = function setHTMLUnsafe(html) { return set.call(this, noShadow(html)); };
+  }
+  const write = document.write.bind(document);
+  const blocked = new Set();
+  addEventListener('securitypolicyviolation', (e) => {
+    let host = e.blockedURI;
+    try { host = new URL(e.blockedURI).host; } catch { /* a keyword such as "inline" */ }
+    if (!host || blocked.has(host) || blocked.size > 20) return;
+    blocked.add(host);
+    app.postMessage({ planaria: 'blocked', host }, '*');
+  });
+  addEventListener('message', (e) => {
+    if (e.source !== app || e.data?.planaria !== 'show') return;
+    document.open();
+    watch(document);
+    for (const name of ['write', 'writeln']) Object.defineProperty(Document.prototype, name, { value: (...html) => write(noShadow(html.join(''))), writable: false, configurable: false });
+    write(noShadow(e.data.html));
+    document.close();
+  }, { once: true });
+  app.postMessage({ planaria: 'ready' }, '*');
+})();
+</script>

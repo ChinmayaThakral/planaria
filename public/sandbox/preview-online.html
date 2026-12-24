@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Preview</title>
+<script>
+// The same frame with internet access, used only after the person allows it for one page.
+// It still has no access to the app, its storage or its server.
+(() => {
+  const app = window.parent;
+  addEventListener('message', (e) => {
+    if (e.source !== app || e.data?.planaria !== 'show') return;
+    document.open();
+    document.write(e.data.html);
+    document.close();
+  }, { once: true });
+  app.postMessage({ planaria: 'ready' }, '*');
+})();
+</script>
