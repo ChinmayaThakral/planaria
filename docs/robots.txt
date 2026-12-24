@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://chinmayathakral.github.io/planaria/sitemap.xml

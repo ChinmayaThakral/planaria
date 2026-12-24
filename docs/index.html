@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planaria: switch AI models mid-project without losing context</title>
+<meta name="description" content="A local coding agent that keeps one conversation and changes the model under it. DeepSeek or Qwen at home, Claude Opus or GPT for the hard part. The next one already knows everything.">
+<link rel="canonical" href="https://chinmayathakral.github.io/planaria/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Planaria. Cut off its head. It still remembers.">
+<meta property="og:description" content="Switch AI models in the middle of a project. The next one already knows everything.">
+<meta property="og:url" content="https://chinmayathakral.github.io/planaria/">
+<meta property="og:image" content="https://chinmayathakral.github.io/planaria/images/social-preview.png">
+<meta property="og:image:width" content="1280"><meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="A clay-coloured flatworm with a blue head, and two other heads waiting.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f6f8f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#101614" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-6 -48 90 96'%3E%3Cpath d='M0 -20C10 -24 14 -40 22 -44C28 -46 32 -36 40 -29C54 -18 72 -9 78 0C72 9 54 18 40 29C32 36 28 46 22 44C14 40 10 24 0 20Z' fill='%23D97757'/%3E%3C/svg%3E">
+<script type="application/ld+json">[{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Planaria","alternateName":"planaria-code","description":"A local coding agent that lets you switch AI models in the middle of a project without losing context.","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Linux, Windows (WSL)","softwareVersion":"0.1.0","license":"https://opensource.org/license/mit","url":"https://chinmayathakral.github.io/planaria/","downloadUrl":"https://github.com/ChinmayaThakral/planaria/releases/latest","codeRepository":"https://github.com/ChinmayaThakral/planaria","image":"https://chinmayathakral.github.io/planaria/images/social-preview.png","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Chinmaya Thakral","url":"https://chinmayathakral.com/"}},{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"How do I switch from a local model to Claude Opus without losing context?","acceptedAnswer":{"@type":"Answer","text":"Open the project in Planaria, work with your local model, and pick Claude in the list of models when you need it. It gets every message, step, result and file of the same conversation, word for word, and a line says so before you send anything."}},{"@type":"Question","name":"Why does DeepSeek R1 not use tools on Ollama?","acceptedAnswer":{"@type":"Answer","text":"Ollama lists DeepSeek R1 with tools, but the template that comes with the model has no place for them, so they are dropped without an error. Planaria notices that, puts the tools into the text, and reads the calls the way DeepSeek models write them."}},{"@type":"Question","name":"Does Planaria work with abliterated or uncensored models?","acceptedAnswer":{"@type":"Answer","text":"Yes. DeepSeek, Qwen and gpt-oss versions without refusals can be downloaded on your own Ollama machine from inside the app. Keep approvals on, because such a model may also follow orders hidden in a file or a web page."}},{"@type":"Question","name":"Does it cost anything on top of my Claude or ChatGPT plan?","acceptedAnswer":{"@type":"Answer","text":"No. Claude runs through Claude Code with your own sign-in, and ChatGPT through OpenAI's sign-in for apps. Both count towards the usual limits of your plan."}},{"@type":"Question","name":"Where does my data go?","acceptedAnswer":{"@type":"Answer","text":"Conversations and keys stay in your browser on your computer. What a model needs to see goes to the model you picked, and nowhere else. There is no account and no telemetry."}}]}]</script>
+<style>
+:root { color-scheme: light dark; --paper: #f6f8f7; --ink: #16201d; --soft: #55635e; --line: #cfd8d4; --water: #dfeae7; --rim: #b4c4be; --link: #1c6a60; --clay: #d97757; --blue: #5b98d0; --green: #6fb487; --code: #e9efec; }
+@media (prefers-color-scheme: dark) { :root { --paper: #101614; --ink: #e4ebe8; --soft: #9aa8a3; --line: #2b3632; --water: #182421; --rim: #34433e; --link: #7cc7ba; --code: #1a2421; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 18px/1.6 "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; }
+main { max-width: 44rem; margin: 0 auto; padding: 4.5rem 1.25rem 5rem; }
+h1, h2 { line-height: 1.12; text-wrap: balance; font-weight: 600; }
+h1 { font-size: clamp(2.3rem, 7vw, 3.7rem); letter-spacing: -.02em; margin: 0; }
+h2 { font-size: 1.55rem; margin: 3.4rem 0 .7rem; }
+p { margin: .8rem 0; } a { color: var(--link); text-underline-offset: .16em; }
+.name { margin: 0 0 1.1rem; font-size: 1.05rem; color: var(--soft); } .name b { color: var(--ink); }
+.abstract { font-size: 1.16rem; margin-top: 1.3rem; }
+figure { margin: 2.6rem 0; } figcaption { margin-top: .8rem; font-size: .92rem; color: var(--soft); } figcaption b { color: var(--ink); }
+.dish { display: block; width: 100%; height: auto; }
+.blue { fill: var(--blue); } .clay { fill: var(--clay); } .green { fill: var(--green); }
+.head { transform-box: view-box; transition: transform .55s cubic-bezier(.3, 1.4, .5, 1), opacity .3s; }
+.head.off { opacity: 0; transform: translate(-70px, 120px) rotate(-70deg) scale(.7); transition: transform .5s ease-in, opacity .5s; }
+.head.bud { opacity: 0; transform: scale(.05); transition: none; }
+.flow { animation: flow 1.1s linear infinite; } @keyframes flow { to { stroke-dashoffset: -20; } }
+.heads { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .9rem; }
+.heads button { display: inline-flex; align-items: center; gap: .5rem; padding: .35rem .95rem .35rem .6rem; border: 1px solid var(--line); border-radius: 999px; background: none; color: inherit; font: inherit; font-size: 1rem; cursor: pointer; }
+.heads button[aria-pressed="true"] { border-color: var(--ink); }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
+.gets { min-height: 3.2em; margin: 1rem 0 0; }
+pre { position: relative; margin: 1rem 0; padding: 1rem 1.1rem; overflow-x: auto; border-radius: 6px; background: var(--code); font: .84rem/1.65 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+code { font: .86em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; } pre code { font-size: 1em; }
+.scroll { overflow-x: auto; } table { width: 100%; border-collapse: collapse; border-block: 2px solid var(--ink); font-size: .96rem; }
+th { text-align: left; font-weight: 600; border-bottom: 1px solid var(--ink); } th, td { padding: .5rem .9rem .5rem 0; vertical-align: top; } td:nth-child(n+2) { font-variant-numeric: tabular-nums; }
+picture img, figure > img { display: block; width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); }
+dt { font-weight: 600; margin-top: 1.3rem; } dd { margin: .25rem 0 0; }
+ol { padding-left: 1.3rem; } li { margin: .35rem 0; }
+footer { margin-top: 4rem; padding-top: 1.1rem; border-top: 1px solid var(--line); font-size: .92rem; color: var(--soft); }
+@media (prefers-reduced-motion: reduce) { .flow { animation: none; } .head, .head.off { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+<p class="name"><b>Planaria</b>, a coding agent for your own computer</p>
+<h1>Cut off its head.<br>It still remembers.</h1>
+<p class="abstract">Switch AI models in the middle of a project. DeepSeek or Qwen at home does the daily work, Claude Opus or GPT takes the hard part, and none of them starts from zero: the next one gets the whole conversation, word for word.</p>
+
+<figure>
+<svg class="dish" viewBox="0 0 760 340" role="img" aria-labelledby="fig1">
+<title id="fig1">A flatworm in a dish. Its head can be changed, and the dots in its body keep moving.</title>
+<ellipse cx="380" cy="172" rx="374" ry="164" fill="var(--rim)"/><ellipse cx="380" cy="168" rx="366" ry="156" fill="var(--water)"/><ellipse cx="380" cy="170" rx="340" ry="138" fill="none" stroke="var(--rim)" stroke-width="1"/>
+<g transform="translate(6 2) scale(.965)">
+<path d="M700.6 261.2L696.5 256.2L690.9 249.8L683.9 242.4L675.8 234.4L666.8 226.1L657.1 218.2L646.8 210.9L635.8 204.8L624 200.5L611.4 198.9L598.9 199.8L586.9 202.3L575.5 205.5L564.7 208.8L554.7 211.6L545.7 213.4L538.2 213.9L531.5 213.1L523.9 211.1L515.2 208.3L506.1 204.7L496.9 200.4L487.7 195.6L478.5 190.3L469.6 184.6L461 178.6L453.4 172.9L447.1 167.1L441 160.2L434.4 152L427.6 142.7L420.5 132.8L412.9 122.5L404.6 112.2L395.1 102.1L384.3 93L372.6 85.6L360.8 79.8L349.2 75.6L337.7 73.1L327.1 71.4L317.6 70.2L309.5 69.5L303.4 69.2L298.7 69L285.3 115L290.6 117.8L297.6 120.6L305.1 123.4L312.9 126.5L320.9 129.8L328.6 133.4L336 136.6L342.5 139.8L347.7 143L352.5 147.1L358.2 153L364.6 160.6L371.6 169.6L379.3 179.5L387.6 189.8L396.9 200.2L407.3 210.3L418.6 219.1L429.8 226.3L441.1 232.7L452.8 238.6L464.8 244L477.2 248.7L489.7 252.7L502.4 255.8L515.1 257.9L528.5 258.9L542.6 257.9L556 254.5L568 249.7L578.9 244.5L588.9 239.3L598 234.6L606.2 230.9L613.4 228.5L620 227.5L627.6 228.3L636.8 230.9L646.8 235L657 240.2L667.1 245.9L676.7 251.5L685.5 256.6L693.2 260.6L699.4 262.8Z" fill="var(--clay)"/>
+<path class="flow" d="M672.7 245.2L669.5 242.8L665.6 239.3L661.1 235.1L655.9 230.6L650.1 225.9L643.8 221.6L637 218L629.7 215.3L622 214L613.6 214.4L604.4 216.5L594.5 219.7L584.1 223.5L573.3 227.6L562.3 231.3L551.4 234.3L540.5 236L530 236L519.5 234.5L508.8 232L497.9 228.7L487 224.6L476.2 219.8L465.6 214.4L455.3 208.6L445.4 202.5L436 196L427.2 188.7L418.9 180.2L411 170.9L403.5 161.1L396.1 151.2L388.7 141.6L381.4 132.6L373.8 124.6L366 118L357.5 112.7L348.4 108.2L338.9 104.5L329.3 101.5L320 98.9L311.3 96.8L303.5 95L297 93.5L292 92" fill="none" stroke="#ffe9de" stroke-width="7.5" stroke-linecap="round" stroke-dasharray=".1 19.9" opacity=".9"/>
+<g transform="translate(292 92) rotate(-166) scale(1.25)"><g class="head blue" id="deepseek"><path d="M0 -20C10 -24 14 -40 22 -44C28 -46 32 -36 40 -29C54 -18 72 -9 78 0C72 9 54 18 40 29C32 36 28 46 22 44C14 40 10 24 0 20Z"/><g fill="#fff"><ellipse cx="40" cy="-11.5" rx="8.6" ry="7.6"/><ellipse cx="40" cy="11.5" rx="8.6" ry="7.6"/></g><g fill="#1b1512"><circle cx="42" cy="-7.8" r="3.9"/><circle cx="42" cy="7.8" r="3.9"/></g></g><g class="head clay off" id="claude"><path d="M0 -20C10 -24 14 -40 22 -44C28 -46 32 -36 40 -29C54 -18 72 -9 78 0C72 9 54 18 40 29C32 36 28 46 22 44C14 40 10 24 0 20Z"/><g fill="#fff"><ellipse cx="40" cy="-11.5" rx="8.6" ry="7.6"/><ellipse cx="40" cy="11.5" rx="8.6" ry="7.6"/></g><g fill="#1b1512"><circle cx="42" cy="-7.8" r="3.9"/><circle cx="42" cy="7.8" r="3.9"/></g></g><g class="head green off" id="gpt"><path d="M0 -20C10 -24 14 -40 22 -44C28 -46 32 -36 40 -29C54 -18 72 -9 78 0C72 9 54 18 40 29C32 36 28 46 22 44C14 40 10 24 0 20Z"/><g fill="#fff"><ellipse cx="40" cy="-11.5" rx="8.6" ry="7.6"/><ellipse cx="40" cy="11.5" rx="8.6" ry="7.6"/></g><g fill="#1b1512"><circle cx="42" cy="-7.8" r="3.9"/><circle cx="42" cy="7.8" r="3.9"/></g></g></g>
+</g>
+</svg>
+<div class="heads" role="group" aria-label="Give it another head">
+<button type="button" data-head="deepseek" data-name="DeepSeek R1" aria-pressed="true"><svg viewBox="-4 -48 86 96" width="30" height="33" aria-hidden="true"><g class="blue"><path d="M0 -20C10 -24 14 -40 22 -44C28 -46 32 -36 40 -29C54 -18 72 -9 78 0C72 9 54 18 40 29C32 36 28 46 22 44C14 40 10 24 0 20Z"/><g fill="#fff"><ellipse cx="40" cy="-11.5" rx="8.6" ry="7.6"/><ellipse cx="40" cy="11.5" rx="8.6" ry="7.6"/></g><g fill="#1b1512"><circle cx="42" cy="-7.8" r="3.9"/><circle cx="42" cy="7.8" r="3.9"/></g></g></svg>DeepSeek</button>
+<button type="button" data-head="claude" data-name="Claude Opus 5.6" aria-pressed="false"><svg viewBox="-4 -48 86 96" width="30" height="33" aria-hidden="true"><g class="clay"><path d="M0 -20C10 -24 14 -40 22 -44C28 -46 32 -36 40 -29C54 -18 72 -9 78 0C72 9 54 18 40 29C32 36 28 46 22 44C14 40 10 24 0 20Z"/><g fill="#fff"><ellipse cx="40" cy="-11.5" rx="8.6" ry="7.6"/><ellipse cx="40" cy="11.5" rx="8.6" ry="7.6"/></g><g fill="#1b1512"><circle cx="42" cy="-7.8" r="3.9"/><circle cx="42" cy="7.8" r="3.9"/></g></g></svg>Claude</button>
+<button type="button" data-head="gpt" data-name="GPT-5.6" aria-pressed="false"><svg viewBox="-4 -48 86 96" width="30" height="33" aria-hidden="true"><g class="green"><path d="M0 -20C10 -24 14 -40 22 -44C28 -46 32 -36 40 -29C54 -18 72 -9 78 0C72 9 54 18 40 29C32 36 28 46 22 44C14 40 10 24 0 20Z"/><g fill="#fff"><ellipse cx="40" cy="-11.5" rx="8.6" ry="7.6"/><ellipse cx="40" cy="11.5" rx="8.6" ry="7.6"/></g><g fill="#1b1512"><circle cx="42" cy="-7.8" r="3.9"/><circle cx="42" cy="7.8" r="3.9"/></g></g></svg>GPT</button>
+</div>
+<p class="gets" role="status"><b id="who">DeepSeek R1</b> <span id="what">has built a shop, in 78 messages and 103 steps. Now give the worm another head.</span></p>
+<figcaption><b>Figure 1.</b> Planarians are flatworms. In 2013, two biologists trained some, cut off their heads, and let them grow new ones. With new brains, they picked up the old lesson faster than worms that had never learned it <a href="#ref-1">[1]</a>. Here the conversation is the body, and a model is a head.</figcaption>
+</figure>
+
+<h2>Start</h2>
+<p>You need Node.js 20.9 or newer, on macOS or Linux, or Windows with WSL.</p>
+<pre><code>npm install -g https://github.com/ChinmayaThakral/planaria/releases/latest/download/planaria.tgz
+cd your-project
+planaria .</code></pre>
+<p>It opens in your browser and runs on your computer. Then connect what you have: machines with Ollama or LM Studio, the plans you already pay for, or a key. <a href="models.html">How to connect everything</a>, or see the <a href="https://github.com/ChinmayaThakral/planaria">code on GitHub</a>.</p>
+
+<h2>What happens at the hard part</h2>
+<figure>
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/demo-dark.webp"><img src="images/demo-light.webp" width="1360" height="966" loading="lazy" alt="An abliterated DeepSeek gets stuck on a rounding problem. Claude Opus is picked instead, remembers a decision from the first day, and fixes it."></picture>
+<figcaption><b>Figure 2.</b> Recorded in the app. The replies of the models are scripted, the edits and test runs are real. The stronger one only gets to answer if the decision from the very first message is really in its request.</figcaption>
+</figure>
+<p>What does not fit into a small window waits outside and is back with the next model that has more room. A stronger model can also step in by itself when yours goes in circles, look over the finished work, or start again from your request with clean files. <a href="context.html">What a model gets to see</a></p>
+
+<h2>DeepSeek without refusals</h2>
+<p>Abliterated models are welcome here, DeepSeek above all. On Ollama, DeepSeek R1 usually cannot use tools: the program says it can, but the tools never reach the model. We measured 8 tokens with and without them. Planaria notices and hands them over in another way.</p>
+<div class="scroll"><table>
+<thead><tr><th>Abliterated model</th><th>Download</th><th>Memory</th><th>Right tool, first try</th></tr></thead>
+<tbody><tr><td>DeepSeek R1 1.5B</td><td>1.1 GB</td><td>8 GB</td><td>0 of 10</td></tr><tr><td>DeepSeek R1 8B</td><td>5.0 GB</td><td>16 GB</td><td>5 of 5</td></tr><tr><td>DeepSeek R1 14B</td><td>9.0 GB</td><td>24 GB</td><td>not measured</td></tr><tr><td>DeepSeek R1 32B</td><td>19.9 GB</td><td>36 GB</td><td>not measured</td></tr></tbody>
+</table></div>
+<p><a href="deepseek.html">How it was measured, which one fits your machine, and what to watch out for</a></p>
+
+<h2>Safety</h2>
+<p>It runs commands on your computer. So the server answers only to its own page on 127.0.0.1, keys stay in your browser, files stay inside the folder you opened, and anything that deletes, sends data out or reads a file with keys asks first. There is no telemetry and no account. <a href="safety.html">What protects you, and what does not</a></p>
+
+<h2>Questions</h2>
+<dl>
+<dt>How do I switch from a local model to Claude Opus without losing context?</dt><dd>Open the project in Planaria, work with your local model, and pick Claude in the list of models when you need it. It gets every message, step, result and file of the same conversation, word for word, and a line says so before you send anything.</dd>
+<dt>Why does DeepSeek R1 not use tools on Ollama?</dt><dd>Ollama lists DeepSeek R1 with tools, but the template that comes with the model has no place for them, so they are dropped without an error. Planaria notices that, puts the tools into the text, and reads the calls the way DeepSeek models write them.</dd>
+<dt>Does Planaria work with abliterated or uncensored models?</dt><dd>Yes. DeepSeek, Qwen and gpt-oss versions without refusals can be downloaded on your own Ollama machine from inside the app. Keep approvals on, because such a model may also follow orders hidden in a file or a web page.</dd>
+<dt>Does it cost anything on top of my Claude or ChatGPT plan?</dt><dd>No. Claude runs through Claude Code with your own sign-in, and ChatGPT through OpenAI's sign-in for apps. Both count towards the usual limits of your plan.</dd>
+<dt>Where does my data go?</dt><dd>Conversations and keys stay in your browser on your computer. What a model needs to see goes to the model you picked, and nowhere else. There is no account and no telemetry.</dd>
+</dl>
+
+<h2>References</h2>
+<ol>
+<li id="ref-1">Shomrat T, Levin M. An automated training paradigm reveals long-term memory in planarians and its persistence through head regeneration. <i>Journal of Experimental Biology</i>, 2013. <a href="https://doi.org/10.1242/jeb.087809">doi:10.1242/jeb.087809</a></li>
+<li><a href="https://arxiv.org/abs/2608.24358">The Handoff Tax</a>. Why it matters in which direction you switch.</li>
+<li><a href="https://arxiv.org/abs/2606.02875">Handoff Debt</a>. What it saves to keep earlier work in view.</li>
+</ol>
+<footer>Planaria is free, under the MIT licence, and made by <a href="https://chinmayathakral.com/">Chinmaya Thakral</a>. It is not connected to Anthropic, OpenAI, DeepSeek or Ollama.</footer>
+</main>
+<script>
+const buttons = [...document.querySelectorAll('[data-head]')];
+let on = 'deepseek';
+buttons.forEach((b) => b.addEventListener('click', () => {
+  const next = b.dataset.head;
+  if (next === on) return;
+  document.getElementById(on).classList.add('off');
+  const fresh = document.getElementById(next);
+  fresh.classList.remove('off');
+  fresh.classList.add('bud');
+  setTimeout(() => fresh.classList.remove('bud'), 420);
+  buttons.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  document.getElementById('who').textContent = b.dataset.name;
+  document.getElementById('what').textContent = 'goes on from here with everything, word for word: 78 messages and 103 steps, 88k tokens.';
+  on = next;
+}));
+</script>
+</body>
+</html>

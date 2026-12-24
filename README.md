@@ -28,11 +28,13 @@
   <a href="#questions"><b>Questions</b></a>
   &nbsp;&middot;&nbsp;
   <a href="CONTRIBUTING.md"><b>Contribute</b></a>
+  &nbsp;&middot;&nbsp;
+  <a href="README.zh-CN.md"><b>简体中文</b></a>
 </p>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/demo-dark.webp">
-  <img src=".github/assets/demo-light.webp" alt="A recording. An abliterated DeepSeek has built a shop over 78 messages and 103 steps and gets stuck on a rounding problem. Claude Opus is picked instead. A line says that it goes on with everything, word for word. It remembers a decision from the first day, fixes the problem, and the tests pass." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-dark.webp">
+  <img src="docs/images/demo-light.webp" alt="A recording. An abliterated DeepSeek has built a shop over 78 messages and 103 steps and gets stuck on a rounding problem. Claude Opus is picked instead. A line says that it goes on with everything, word for word. It remembers a decision from the first day, fixes the problem, and the tests pass." width="100%">
 </picture>
 
 <sub>Recorded in the app. The replies of the models are scripted, the edits and test runs are real. The script of the stronger model only runs if the decision from the very first message is really in its request.</sub>
@@ -324,7 +326,7 @@ npm run check && npm run build && npm test                            # house ru
     bin/ scripts/         the command, the package, the checks, the pictures
     public/sandbox/       sealed pages for code a model wrote
     testing/              a pretend model service, a pretend agent, the browser tests
-    docs/                 models, DeepSeek, context, bench, safety
+    docs/                 models, DeepSeek, context, bench, safety, and the project page
 
 ## Credits
 
