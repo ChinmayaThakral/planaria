@@ -21,6 +21,12 @@ cpSync(path.join(from, 'static'), path.join(dist, '.next-package/static'), { rec
 cpSync(path.join(root, 'public'), path.join(dist, 'public'), { recursive: true });
 cpSync(path.join(from, 'BUILD_ID'), path.join(dist, 'BUILD_ID'));
 
+// Only what the app needs goes out. The build follows file names in the code, and has packed the whole project that way
+// before, with its git history.
+const needed = ['.next-package', 'BUILD_ID', 'lib', 'node_modules', 'package.json', 'public', 'server.js'];
+const odd = readdirSync(dist).filter((name) => !needed.includes(name));
+if (odd.length) { console.error(`The build packed things that do not belong: ${odd.join(', ')}. Look for file names in lib/server that it could not follow.`); process.exit(1); }
+
 // The build notes the folder it ran in, which would tell everybody the name of your account.
 for (const file of files(dist)) {
   if (!/\.(js|json|mjs|cjs|map|rsc|html|body|meta)$/.test(file)) continue;
