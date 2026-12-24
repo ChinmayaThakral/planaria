@@ -156,7 +156,7 @@ and understands the three ways in which DeepSeek models write their calls.
 | Model, abliterated | Download | Memory | Right tool on the first try |
 |---|---|---|---|
 | DeepSeek R1 1.5B | 1.1 GB | 8 GB | 0 of 10. Too small for this work |
-| DeepSeek R1 8B (0528) | 5.0 GB | 16 GB | 5 of 5 |
+| DeepSeek R1 8B (0528) | 5.0 GB | 16 GB | 10 of 10 |
 | DeepSeek R1 14B, 32B, 70B | 9.0, 19.9, 42.5 GB | 24, 36, 96 GB | not measured |
 | DeepSeek V4.1 Flash, at home | 347 GB | 256 GB | not measured |
 | DeepSeek V4.1 Flash, at Venice or Abliteration | none | none | not measured |
@@ -192,7 +192,7 @@ over. So you choose, and what counts as stuck is counted, never judged by anothe
 
 <table>
   <tr>
-    <td width="50%" valign="top"><b>One conversation</b><br>Kept whole, in your browser, one record per message and step. Each model gets it in the form it understands: tool calls for one, plain text for another, a transcript for an agent.</td>
+    <td width="50%" valign="top"><b>One conversation</b><br>Kept whole, in your browser and as a copy on your disk, one record per message and step. Each model gets it in the form it understands: tool calls for one, plain text for another, a transcript for an agent.</td>
     <td width="50%" valign="top"><b>Any head</b><br>API models, models on your machines, and whole coding agents: Claude Code, Codex, Grok, Copilot, Cursor and all that speak the <a href="https://agentclientprotocol.com">Agent Client Protocol</a>. What Claude Code did, DeepSeek sees as ordinary steps, and the other way round.</td>
   </tr>
   <tr>
@@ -256,7 +256,7 @@ Claude Code follow their own settings. [All of it, with the limits](docs/safety.
 
 | | |
 |---|---|
-| **Works, and is tested** | 165 browser tests with pretend models and a pretend agent, on every change, on Linux and macOS. They run on the very package you install |
+| **Works, and is tested** | 169 browser tests with pretend models and a pretend agent, on every change, on Linux and macOS. They run on the very package you install |
 | **Tried with real programs** | Ollama with small models up to DeepSeek R1 8B. Claude Code, Codex, OpenCode and Qwen Code were started and driven, without an account behind them |
 | **Not measured** | Real work on paid plans and keys over a longer time. Google Antigravity and Cursor. How much rescue and second look help with real models |
 | **Not there** | Subagents, MCP, hooks and skills of its own (agents such as Claude Code bring theirs), a sandbox around commands, Windows without WSL |
@@ -301,8 +301,10 @@ other model maker.
 <details>
 <summary><b>Where are my conversations?</b></summary>
 <br>
-In the storage of your browser on this computer, whole, however long they get. Settings shows how
-much room they take. Export one as Markdown from its menu or with <code>/export</code>.
+On this computer, whole, however long they get: in the storage of your browser, and as a copy in
+<code>~/.planaria/sessions</code> that only your account can read. If the browser forgets them, or you open
+the app in another one, they are all there. You can switch the copy off in Settings. Export one as
+Markdown with <code>/export</code>.
 </details>
 
 ## Contributing

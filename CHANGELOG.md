@@ -11,6 +11,7 @@ The first public release.
 - One conversation for every kind of model: API models, models on your own machines, and coding agents
   through the Agent Client Protocol. It is handed over word for word, in any order.
 - A line that says what the next model gets, before anything is sent.
+- Conversations of any length, kept in the browser and as a copy on disk that brings them back.
 - DeepSeek R1 on Ollama gets its tools, although its template drops them. Three ways in which DeepSeek
   models write tool calls are understood.
 - **Get a model**: downloads on your own Ollama machines, DeepSeek without refusals first.

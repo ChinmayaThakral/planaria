@@ -12,6 +12,6 @@ Worth reporting, above all:
 - a command, deletion or upload that runs without the question it should have asked
 - a page in the preview that gets out of its frame
 
-Known and described in [docs/safety.md](docs/safety.md): commands you approve have your rights, agents follow their own settings, and browser storage is not encrypted.
+Known and described in [docs/safety.md](docs/safety.md): commands you approve have your rights, agents follow their own settings, and neither the browser's storage nor the copies of your sessions are encrypted.
 
 Only the newest version gets fixes. There is no bug bounty.

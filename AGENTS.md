@@ -6,7 +6,7 @@ Planaria itself. Humans are welcome to read it too.
 Next.js (App Router) and React in plain JavaScript. No UI library, no database, no other packages. Keep it that way: every dependency can run code next to the user's keys.
 
 - `lib/core.js`: state, the agent loop, permissions, bench. Components only read `state` and call its functions.
-- `lib/store.js`: conversations in the browser's large store, one record per message or step. Settings and keys stay in localStorage.
+- `lib/store.js`: conversations in the browser's large store, one record per message or step. Settings and keys stay in localStorage. `lib/copies.js` and `lib/server/copies.js`: the second copy in `~/.planaria/sessions`.
 - `lib/models.js`: everything that talks to a model server (`lib/responses.js`: the format of a ChatGPT plan). `lib/context.js`: what a model gets to see. `lib/tools.js`: the tools and when they ask.
 - `lib/shelf.js`: the models that **Get a model** offers. Names and sizes are checked, not guessed.
 - `lib/agents.js`: handing the conversation to a coding agent such as Claude Code, and recording what it does.

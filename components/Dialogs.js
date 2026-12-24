@@ -127,7 +127,8 @@ function Settings() {
       <section><h3>New sessions start with</h3><Radio name="start-mode" value={set.mode} options={core.MODES.filter((m) => m.id !== 'bypass').map((m) => [m.id, m.name])} onPick={(v) => core.setSetting('mode', v)} /></section>
       <section><h3>When a conversation outgrows the model</h3><Radio name="overflow" value={set.overflow} options={[['keep', 'Keep it word for word'], ['summary', 'Summarise the older part']]} onPick={(v) => core.setSetting('overflow', v)} /><p className="quiet">{set.overflow === 'keep' ? 'Nothing is rewritten. The oldest file dumps and logs are left out first, and come back when you switch to a model with more room.' : 'The model writes a summary of the older part and continues from that. Details can get lost.'}</p></section>
       <section><h3>Notifications</h3><label className="toggle"><input type="checkbox" checked={set.notify} onChange={(e) => core.setNotify(e.target.checked)} data-testid="notify" /><span><span className="choice-name">Tell me when a turn finishes or needs me</span><span className="choice-about">Only while this tab is in the background</span></span></label></section>
-      <section><h3>Reset</h3><p className="quiet">Deletes every session, setting and key stored in this browser. <Kept /></p><button className="button danger" data-testid="reset" onClick={() => core.openDialog('confirm-reset')}>Reset everything</button></section>
+      <section><h3>Conversations</h3><p className="quiet">They stay whole, however long they get. <Kept /></p><label className="toggle"><input type="checkbox" checked={set.copies} onChange={(e) => core.setCopies(e.target.checked)} data-testid="copies" /><span><span className="choice-name">Keep a copy on this computer</span><span className="choice-about">In ~/.planaria/sessions, for your account only. If this browser forgets them, or you open the app in another one, they are all there. Switching this off deletes the copies</span></span></label></section>
+      <section><h3>Reset</h3><p className="quiet">Deletes every session, setting and key stored in this browser, and the copies on this computer.</p><button className="button danger" data-testid="reset" onClick={() => core.openDialog('confirm-reset')}>Reset everything</button></section>
       <p className="about"><Mark size={16} />Planaria {core.VERSION}. An independent project, not made by or connected to Anthropic or any model provider.</p>
     </Dialog>
   );
@@ -138,7 +139,7 @@ const bytes = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(n < 1e10 ? 1 : 0)} GB` : `
 function Kept() {
   const [size, setSize] = useState(null);
   useEffect(() => { core.storeSize().then(setSize); }, []);
-  return size && <span data-testid="kept">It keeps {bytes(size.used)} now, and has room for {bytes(size.room)}.</span>;
+  return size && <span data-testid="kept">This browser keeps {bytes(size.used)} now, and has room for {bytes(size.room)}.</span>;
 }
 
 // Models to download on one of your machines, those without refusals first.

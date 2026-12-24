@@ -236,11 +236,29 @@
     ok(JSON.stringify(s).length > 6e6, 'it is large'); ok(JSON.stringify(localStorage).length < 1e6, 'and not in the small store');
   });
   reload('the page is opened again');
-  test('and it is all there again', async () => { same(all('assistant-message').length >= 1, true, 'shown'); const s = await session(); same(s.items.flatMap((it) => it.calls || []).filter((c) => JSON.parse(c.args).content.length === 300_000).length, 20, 'every step, complete'); await click('open-settings'); ok(/It keeps \d/.test(await until(() => text('kept'), 'how much is kept')), 'said in Settings'); await press('Escape'); await mode('ask'); });
+  test('and it is all there again', async () => { same(all('assistant-message').length >= 1, true, 'shown'); const s = await session(); same(s.items.flatMap((it) => it.calls || []).filter((c) => JSON.parse(c.args).content.length === 300_000).length, 20, 'every step, complete'); await click('open-settings'); ok(/keeps \d/.test(await until(() => text('kept'), 'how much is kept')), 'said in Settings'); await press('Escape'); await mode('ask'); });
   test('sessions: duplicate, archive, delete', async () => { const rows = () => all('session-row'); const act = async (r, what) => { r.querySelector('[data-testid="row-menu"]').click(); await wait(30); await click(what); }; const n = rows().length; const named = () => rows().find((r) => r.textContent.includes('Renamed one')); await act(named(), 'row-duplicate'); same(rows().length, n + 1, 'copy'); has(text('transcript'), 'zebra', 'copied conversation'); await act(rows().find((r) => r.classList.contains('current')), 'row-archive'); same(rows().length, n, 'left the list'); has(text('archived-toggle'), '1', 'archived'); await click('archived-toggle'); await act(rows().at(-1), 'row-delete'); await click('confirm-yes'); same(one('archived-toggle'), null, 'deleted'); await act(named(), 'row-pin'); });
   test('something is running when the page reloads', async () => { await fresh(); await say('slow'); await until(() => text('assistant-message').length > 40, 'the start'); await wait(700); });
   reload('the page reloads');
   test('after a reload everything is still there and the reply is marked as stopped', async () => { await until(() => one('app'), 'the app'); ok(all('session-row').some((r) => r.textContent.includes('Renamed one')), 'sessions'); ok(one('stopped-label'), 'stopped label'); has(text('pill-model'), 'mock/coder', 'model'); await idle(); has(await ask('hello'), 'Hello from', 'and it goes on'); });
+  // A browser may clear what a page keeps. Here it really does, and the copy on disk has to bring everything back.
+  const copies = async (what, more = {}) => (await local({ op: 'copies', what, ...more })).json(); const flat = (x) => JSON.stringify(x);
+  test('every conversation has a copy on disk, word for word', async () => {
+    await fresh(); await mode('accept'); await ask('remember QUINCE'); await ask('write file'); const s = await session(); await until(async () => (await copies('list')).list.some((x) => x.id === s.id && x.saved === s.saved), 'the copy');
+    const c = await copies('read', { id: s.id }); same(flat(c.items), flat(s.items), 'every message and step'); same(c.head.title, s.title, 'the facts'); hasNot(flat(c), KEY, 'no key in it');
+    const kept = (await stored('sessions')).filter((x) => x.order.length); await until(async () => { const { list } = await copies('list'); return kept.every((x) => list.some((y) => y.id === x.id && !y.gone)); }, 'all the others too', 20000);
+    memory.lost = { id: s.id, items: flat(s.items), all: kept.map((x) => x.id).sort() }; await new Promise((r) => { const q = indexedDB.deleteDatabase('planaria'); q.onsuccess = r; q.onerror = r; q.onblocked = r; }); localStorage.removeItem('planaria:index');
+  });
+  reload('the browser has cleared what it kept');
+  test('and everything comes back from there', async () => {
+    await until(() => /came back from the copy/.test(all('toast').map((x) => x.textContent).join()), 'said so', 30000); same(flat((await stored('sessions')).filter((x) => x.order.length).map((x) => x.id).sort()), flat(memory.lost.all), 'every session');
+    await until(() => text('transcript').includes('QUINCE'), 'the last one is open'); const s = await session(); same(s.id, memory.lost.id, 'which one'); same(flat(s.items), memory.lost.items, 'word for word'); has(await ask('recall'), 'QUINCE', 'and the model knows'); await mode('ask');
+  });
+  test('a deleted session leaves only its id behind, and copies can be switched off', async () => {
+    const { id } = await session(); all('session-row').find((r) => r.classList.contains('current')).querySelector('[data-testid="row-menu"]').click(); await wait(30); await click('row-delete'); await click('confirm-yes'); await until(async () => (await copies('list')).list.some((x) => x.id === id && x.gone), 'the note'); ok((await copies('read', { id })).error, 'nothing to read'); hasNot(flat(await stored('items', IDBKeyRange.bound([id], [id, []]))), 'QUINCE', 'nor in the browser');
+    await click('open-settings'); await click('copies'); await until(async () => !(await copies('list')).list.length, 'they are deleted'); await click('copies'); await until(async () => (await copies('list')).list.length >= 2, 'and made again', 20000); await press('Escape');
+    for (const bad of ['../../planaria', '..', 'a/b', '', ['abcdef'], { a: 1 }, 'x'.repeat(50)]) ok((await copies('read', { id: bad })).error, 'only sessions can be read'); ok((await copies('save', { id: '../escape', head: { id: '../escape', order: [] }, items: [] })).error, 'or written'); ok((await copies('constructor')).error, 'and nothing else is done');
+  });
   test('a call interrupted by a reload does not break the conversation', async () => { await say('write file'); await until(() => one('approval'), 'the card'); await wait(600); });
   reload('the page reloads while a card is open');
   test('the open card is gone and the conversation still works', async () => { await until(() => one('app'), 'the app'); ok(!one('approval'), 'card'); same(last('tool').dataset.status, 'stopped', 'status'); has(await ask('hello'), 'Hello from', 'reply'); has(JSON.stringify((await lastRequest()).body.messages), 'interrupted', 'result for the open call'); });
@@ -407,7 +425,7 @@
     const pre = await probe({ Origin: 'https://evil.example', 'Access-Control-Request-Method': 'POST' }, { method: 'OPTIONS' }); same(pre.status, 403, 'preflight'); same(pre.cors, null, 'no CORS answer');
   });
   test('no request ever broke the rules of a real service', async () => { const bad = (await log()).filter((e) => e.problem); same(bad.length, 0, bad.map((e) => e.problem).join('; ')); });
-  test('resetting deletes everything', async () => { await click('open-settings'); await click('reset'); await click('confirm-yes'); await until(() => one('no-key-notice'), 'a fresh start'); await wait(600); hasNot(JSON.stringify(localStorage), KEY, 'key'); same(localStorage.getItem('planaria:bench'), null, 'bench results'); same((await stored('items')).length, 0, 'messages'); same(all('session-row').length, 1, 'sessions'); });
+  test('resetting deletes everything', async () => { await click('open-settings'); await click('reset'); await click('confirm-yes'); await until(() => one('no-key-notice'), 'a fresh start'); await wait(600); hasNot(JSON.stringify(localStorage), KEY, 'key'); same(localStorage.getItem('planaria:bench'), null, 'bench results'); same((await stored('items')).length, 0, 'messages'); same((await (await local({ op: 'copies', what: 'list' })).json()).list.length, 0, 'copies'); same(all('session-row').length, 1, 'sessions'); });
   test('nothing tried to leave this computer, and the page had no errors', async () => { same(outside.length, 0, `outside calls: ${outside.join(', ')}`); same(errors.length, 0, errors.join('; ')); });
 
   // ---------- running ----------

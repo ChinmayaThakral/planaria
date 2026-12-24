@@ -84,7 +84,7 @@ with the text hi", with the tools in the text.
 | Model | Right tool |
 |---|---|
 | DeepSeek R1 1.5B, abliterated | 0 of 10 |
-| DeepSeek R1 8B (0528), abliterated | 5 of 5 |
+| DeepSeek R1 8B (0528), abliterated | 10 of 10 |
 | DeepSeek R1 8B (0528), as published | not measured |
 | 14B and larger | not measured |
 

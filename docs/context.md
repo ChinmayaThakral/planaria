@@ -12,6 +12,8 @@ Click the model name under the message box, press Cmd+Shift+M, or type `/model q
 
 Conversations are kept whole in the large storage of your browser, one record for each message and step. Nothing is shortened to make room, however long a project gets. Settings shows how much they take.
 
+A browser may clear what a page keeps, so there is a second copy in `~/.planaria/sessions`, which only your account can read. If the browser has forgotten everything, or you open the app in another one, the sessions come back from there. A session that you delete is deleted there too. The copy can be switched off in Settings, which deletes it.
+
 Each reply shows which model wrote it. **Going back:** point at one of your messages and press the arrow next to it. The conversation returns to that point, and every file changed since then goes back to how it was. What commands did stays done.
 
 ## Every step, or results first
