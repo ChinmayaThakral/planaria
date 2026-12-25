@@ -50,6 +50,14 @@ const test = async (name, job) => {
 };
 const same = (got, want) => (got === want ? '' : `expected ${JSON.stringify(want)}, got ${JSON.stringify(got)}`);
 
+await test('the helper that ends programs is there, and soon', async () => {
+  const began = Date.now();
+  const child = launch(project, [process.execPath, '-e', 'setInterval(() => {}, 1000)'], { input: 'ignore' });
+  const there = await until(() => globalThis.__planariaJobs.held.has(child.pid), 30_000);
+  const took = Date.now() - began;
+  stopTree(child.pid);
+  return !there ? 'it never held the program' : took > 12_000 ? `it needed ${took} ms` : await until(() => !alive(child.pid)) ? '' : 'the program is still running';
+});
 await test('bash and git are found by their full path', () => (existsSync(gitBash()?.file || '') && existsSync(gitFile()) && path.isAbsolute(gitFile()) ? '' : JSON.stringify([gitBash(), gitFile()])));
 await test('a command arrives as it was written, with every kind of quote', async () => {
   const got = await command(`echo "a \\"b\\" 'c' $((1+2)) ä€漢" ; printf '%s\\n' 'x "y" \\z %PATH%' ; cat <<'END'\n$HOME stays, & | < > ^ ! too\nEND\n# a comment at the end`);

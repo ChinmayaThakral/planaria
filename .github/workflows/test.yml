@@ -19,6 +19,7 @@ jobs:
           - { os: ubuntu-latest, browser: firefox }
           - { os: macos-latest, browser: webkit } # the engine of Safari
           - { os: windows-latest, browser: chromium }
+          - { os: windows-11-arm } # without a browser: there the browser tests run inside the app, see apps.yml
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -35,9 +36,12 @@ jobs:
       - run: node testing/windows.mjs # what is different on Windows, without a browser
         if: runner.os == 'Windows'
       - run: npm install --no-save --ignore-scripts playwright && npx playwright install --with-deps ${{ matrix.browser }}
+        if: matrix.browser
       # The tests run on the package that people install, so a file missing from it is noticed here.
       - run: npm run package
+        if: matrix.browser
       - run: npm test
+        if: matrix.browser
         env:
           PLANARIA_DIST: '1'
           PLANARIA_BROWSER: ${{ matrix.browser }}
