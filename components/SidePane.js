@@ -30,11 +30,14 @@ export default function SidePane({ s }) {
         <button className="icon-button" onClick={() => core.ui({ pane: false })} aria-label="Close side pane" data-testid="pane-close"><Icon name="x" /></button>
       </div>
       <div className="pane-body" key={s.id} role="tabpanel">
-        {tab === 'files' && <Files s={s} />}{tab === 'changes' && <Changes s={s} />}{tab === 'preview' && <Preview s={s} />}{tab === 'tasks' && <Tasks s={s} />}{tab === 'context' && <Context s={s} />}
+        {core.isAway(s) && ['files', 'changes', 'preview'].includes(tab) ? <Away s={s} /> : <>{tab === 'files' && <Files s={s} />}{tab === 'changes' && <Changes s={s} />}{tab === 'preview' && <Preview s={s} />}</>}{tab === 'tasks' && <Tasks s={s} />}{tab === 'context' && <Context s={s} />}
       </div>
     </aside>
   );
 }
+
+// The web version cannot reach a folder. What was read and changed there can be seen in the conversation itself.
+const Away = ({ s }) => <p className="empty" data-testid="away">The folder of this conversation is on your computer, in <span className="mono">{s.folder}</span>. It cannot be opened from here. You can go on talking about it, and work in it again in the app on that computer.</p>;
 
 function Files({ s }) {
   const r = core.rt(s.id);
@@ -102,9 +105,9 @@ function Preview({ s }) {
   const go = (e) => { e.preventDefault(); try { core.showPreview(s, address); } catch (err) { core.toast(err.message, 'error'); } };
   return (
     <div className="preview">
-      <form className="preview-bar" onSubmit={go}><button type="button" className="icon-button" aria-label="Reload" data-testid="preview-reload" onClick={() => core.reloadPreview(s)} disabled={!p}><Icon name="refresh" size={14} /></button><input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="localhost:5173 or index.html" aria-label="Address" data-testid="preview-address" />{p?.kind === 'address' && <a className="icon-button" href={p.url} target="_blank" rel="noopener noreferrer" aria-label="Open in a new tab"><Icon name="open" size={14} /></a>}</form>
+      <form className="preview-bar" onSubmit={go}><button type="button" className="icon-button" aria-label="Reload" data-testid="preview-reload" onClick={() => core.reloadPreview(s)} disabled={!p}><Icon name="refresh" size={14} /></button><input value={address} onChange={(e) => setAddress(e.target.value)} placeholder={core.WEB ? 'index.html' : 'localhost:5173 or index.html'} aria-label="Address" data-testid="preview-address" />{p?.kind === 'address' && <a className="icon-button" href={p.url} target="_blank" rel="noopener noreferrer" aria-label="Open in a new tab"><Icon name="open" size={14} /></a>}</form>
       {r.blocked?.length > 0 && !p?.online && p?.kind === 'file' && <div className="notice small" data-testid="preview-blocked">This page wants to load things from {r.blocked.slice(0, 3).join(', ')}. Previews are cut off from the internet unless you allow it. <button className="linkish" data-testid="preview-online" onClick={() => core.previewOnline(s, true)}>Allow for this page</button></div>}
-      {!p && <p className="empty">Nothing to show yet. Open an HTML file from your project, or a server running on this computer.</p>}
+      {!p && <p className="empty">Nothing to show yet. Open an HTML file from {core.WEB ? 'the Files tab' : 'your project, or a server running on this computer'}.</p>}
       {p?.kind === 'address' && <iframe key={p.n} className="frame" title="Preview" src={p.url} data-testid="preview-frame" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-downloads" referrerPolicy="no-referrer" allow="" />}
       {p?.kind === 'file' && r.page?.error && <p className="empty">{r.page.error}</p>}
       {p?.kind === 'file' && r.page?.html !== undefined && <Sandboxed key={`${r.page.n}${p.online}`} html={r.page.html} online={p.online} onBlocked={(host) => core.previewBlocked(s, host)} />}
@@ -122,7 +125,7 @@ function Sandboxed({ html, online, onBlocked }) {
     addEventListener('message', hear);
     return () => removeEventListener('message', hear);
   }, [html, onBlocked]);
-  return <iframe ref={frame} className="frame" title="Preview" data-testid="preview-frame" sandbox="allow-scripts allow-forms" src={online ? '/sandbox/preview-online.html' : '/sandbox/preview.html'} referrerPolicy="no-referrer" allow="" />;
+  return <iframe ref={frame} className="frame" title="Preview" data-testid="preview-frame" sandbox="allow-scripts allow-forms" src={online ? 'sandbox/preview-online.html' : 'sandbox/preview.html'} referrerPolicy="no-referrer" allow="" />;
 }
 
 function Tasks({ s }) {
@@ -132,8 +135,8 @@ function Tasks({ s }) {
     <>
       <h2 className="pane-heading">Plan</h2>
       {s.plan.length ? <Steps steps={s.plan} /> : <p className="empty tight">The model's task list appears here.</p>}
-      <h2 className="pane-heading">Running in the background</h2>
-      {!procs.length && <p className="empty tight">Nothing is running.</p>}
+      {!core.WEB && <h2 className="pane-heading">Running in the background</h2>}
+      {!core.WEB && !procs.length && <p className="empty tight">Nothing is running.</p>}
       {procs.map((p) => (
         <section key={p.id} className="proc" data-testid="proc" data-id={p.id} data-running={p.running}>
           <div className="proc-head"><span className={p.running ? 'dot' : 'dot off'} /><code className="proc-command">{p.command}</code><button className="button small" data-testid="proc-stop" onClick={() => core.stopProc(p.id)}>{p.running ? 'Stop' : 'Clear'}</button></div>
@@ -185,8 +188,8 @@ function Context({ s }) {
       <h2 className="pane-heading">Pinned files</h2>
       {src.pins.length ? <ul className="chips">{src.pins.map((f) => <li key={f} className="chip"><span className="mono">{f}</span><button className="icon-button" aria-label={`Unpin ${f}`} onClick={() => core.togglePin(s, f)}><Icon name="x" size={12} /></button></li>)}</ul> : <p className="empty tight">Type @ in the message box, or use the pin in the Files tab.</p>}
 
-      <h2 className="pane-heading">Documentation</h2>
-      <form className="own-answer" onSubmit={add}><input value={doc} onChange={(e) => setDoc(e.target.value)} placeholder="docs address, such as svelte.dev" aria-label="Documentation address" data-testid="doc-address" /><button className="button" disabled={busy || !doc.trim()} data-testid="doc-add">{busy ? 'Reading' : 'Add'}</button></form>
+      {!core.WEB && <h2 className="pane-heading">Documentation</h2>}
+      {!core.WEB && <form className="own-answer" onSubmit={add}><input value={doc} onChange={(e) => setDoc(e.target.value)} placeholder="docs address, such as svelte.dev" aria-label="Documentation address" data-testid="doc-address" /><button className="button" disabled={busy || !doc.trim()} data-testid="doc-add">{busy ? 'Reading' : 'Add'}</button></form>}
       {src.docs.length > 0 && <ul className="chips">{src.docs.map((d) => <li key={d.url} className="chip" title={d.url}>{d.title.slice(0, 40)}<button className="icon-button" aria-label="Remove" onClick={() => core.setSources(s, { docs: src.docs.filter((x) => x !== d) })}><Icon name="x" size={12} /></button></li>)}</ul>}
       {s.folder && <Toggle id="use-packages" on={src.packages} set={(v) => core.setSources(s, { packages: v })} name="Installed packages" about="Readmes of the exact versions in node_modules" />}
       {s.folder && <Toggle id="use-git" on={src.git} set={(v) => core.setSources(s, { git: v })} name="Git" about="Recent commits and uncommitted changes" />}

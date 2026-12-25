@@ -12,7 +12,7 @@ export default function Sidebar() {
     <nav className="sidebar" data-testid="sidebar" aria-label="Sessions">
       <div className="brand"><Mark size={22} /><span className="brand-name">Planaria</span>
         <button className="icon-button" onClick={() => core.ui({ sidebar: false })} aria-label="Hide sidebar" title="Hide sidebar (⌘B)"><Icon name="sidebar" /></button></div>
-      <button className="side-action" data-testid="new-session" onClick={() => core.newSession()}><Icon name="plus" />New session</button>
+      <div className="side-new"><button className="side-action" data-testid="new-session" onClick={() => core.newSession()}><Icon name="plus" />New session</button><OpenFile className="icon-button" id="open-file" title="Open a conversation from a file"><Icon name="file" /></OpenFile></div>
       <label className="side-search"><Icon name="search" /><input data-testid="session-search" type="search" placeholder="Search sessions" value={state.ui.search} onChange={(e) => core.ui({ search: e.target.value })} /></label>
       <div className="session-list" data-testid="session-list">
         {active.map((s) => <Row key={s.id} s={s} />)}
@@ -29,6 +29,17 @@ export default function Sidebar() {
         <button className="side-action" data-testid="open-settings" onClick={() => core.openDialog('settings')}><Icon name="gear" />Settings</button>
       </div>
     </nav>
+  );
+}
+
+// Opens a conversation that was saved as a file, here or on another device.
+export function OpenFile({ id, className, title, children }) {
+  const picker = useRef(null);
+  return (
+    <>
+      <button className={className} title={title} aria-label={title} data-testid={id} onClick={() => picker.current.click()}>{children}</button>
+      <input ref={picker} type="file" hidden data-testid={`${id}-input`} onChange={(e) => { const [file] = e.target.files; if (file) core.openSaved(file); e.target.value = ''; }} />
+    </>
   );
 }
 
@@ -62,6 +73,7 @@ function Row({ s }) {
           <button role="menuitem" data-testid="row-rename" onClick={act(() => setEditing(true))}><Icon name="pencil" />Rename</button>
           <button role="menuitem" data-testid="row-pin" onClick={act(() => core.changeSession(s.id, { pinned: !s.pinned }))}><Icon name="pin" />{s.pinned ? 'Unpin' : 'Pin'}</button>
           <button role="menuitem" data-testid="row-duplicate" onClick={act(() => core.duplicate(s.id))}><Icon name="copy" />Duplicate, to try another model</button>
+          <button role="menuitem" data-testid="row-save" onClick={act(() => core.saveAsFile(s))}><Icon name="download" />Save as a file, to go on elsewhere</button>
           <button role="menuitem" data-testid="row-archive" onClick={act(() => core.archive(s.id, !s.archived))}><Icon name="archive" />{s.archived ? 'Move back' : 'Archive'}</button>
           <button role="menuitem" className="danger" data-testid="row-delete" onClick={() => core.openDialog('confirm-delete', { id: s.id })}><Icon name="trash" />Delete</button>
         </RowMenu>

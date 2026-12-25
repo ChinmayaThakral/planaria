@@ -4,6 +4,8 @@
 <script>
 // Runs one snippet in a worker: no page, no network, no storage, and the app can end it at any time.
 (() => {
+  // Only ever runs cut off from everything else. Opened in any other way, code from a stranger would run next to your keys.
+  if (self.origin !== 'null') return;
   const app = window.parent;
   // Lets a snippet import the workspace's own files. Module syntax is rewritten to plain functions,
   // because there is no network or server here to load modules from.

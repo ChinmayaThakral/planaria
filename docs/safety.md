@@ -8,6 +8,7 @@ This app runs commands on your computer because a model asked for them. Here is 
 - **Other programs cannot use it either.** The `planaria` command gives your browser a secret pass, through a code that works once. Another account on the same computer, a container or a sandboxed app can reach the port, but gets nothing without the pass. The pass is in `~/.planaria/server.pass`, which only your account can read. The app makes a new one at every start.
 - **Your ChatGPT sign-in never reaches the browser.** The local server keeps it in `~/.planaria/chatgpt.json`, which only your account can read, and sends it to OpenAI alone. Sign out in Settings, or cut the app off in ChatGPT's own settings.
 - **Keys stay in the app, or in the browser you typed them into.** They go only to the service they belong to, never to the local server, a log, an export or the model. Settings shows the last four characters.
+- **Signing in with OpenRouter makes a key of its own** for this app, which you can limit and delete there. It arrives as a code, and the code is worth nothing without a secret that only the page has.
 - **Files stay inside the folder you opened**, also when links point elsewhere. The whole disk, your home folder and the folders of the system cannot be opened.
 - **Some things always ask**, even after "Always allow": deleting, sending data out, reading files that hold keys, administrator rights, and web addresses the model made up. Only Bypass skips that.
 - **Pages and scripts a model writes run in a sealed frame**, without access to the app, your files or, unless you allow it, the internet.
@@ -25,6 +26,14 @@ This app runs commands on your computer because a model asked for them. Here is 
 - **The app is not signed**, so neither Apple nor Microsoft has looked at it. GitHub builds it from the code of the release and lists the fingerprint of each file in `SHA256SUMS.txt` on the release page. `shasum -a 256` on a Mac and `certutil -hashfile <file> SHA256` on Windows show the one of the file you have.
 - **The app does not update itself.** It holds a whole browser, and browsers need fixes. Look for a newer version now and then, the **Help** menu leads there.
 - **Abliterated models refuse nothing.** That includes harmful orders hidden in a web page or a file. Keep them in "Ask before changes". The app says so again before you turn approvals off for one. [Measured here](deepseek.md#measured-here).
+
+## The light version
+
+The [light version in the browser](web.md) has no server on your computer. So it cannot reach your folders, run a command or use a plan, and what is said about those above does not concern it. [What is different there](web.md#what-is-different-for-your-safety).
+
+A conversation that was saved as a file holds none of the keys you typed into the app. Everything else in it can be read by whoever has the file.
+
+## Good habits
 
 Give each service its own key with a low spending limit, so a leaked key costs little.
 

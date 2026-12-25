@@ -1,10 +1,12 @@
 import { headers } from 'next/headers';
+import { WEB } from '../lib/text.js';
 import './globals.css';
 
 export const metadata = {
   title: 'Planaria',
   applicationName: 'Planaria',
-  description: 'A local coding agent. You pick the model, it supplies the hands.',
+  description: WEB ? 'Change the AI model in the middle of a conversation. The next one gets every word and goes on.' : 'A local coding agent. You pick the model, it supplies the hands.',
+  ...(WEB && { referrer: 'no-referrer', appleWebApp: { title: 'Planaria', capable: true } }),
 };
 export const viewport = {
   width: 'device-width',
@@ -16,7 +18,7 @@ export const viewport = {
 const THEME = "try{var t=JSON.parse(localStorage.getItem('planaria:settings')).theme;if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}";
 
 export default async function Layout({ children }) {
-  const nonce = (await headers()).get('x-nonce') ?? undefined;
+  const nonce = WEB ? undefined : (await headers()).get('x-nonce') ?? undefined; // the web version has fingerprints instead, see scripts/web.mjs
   return (
     <html lang="en" suppressHydrationWarning>
       <head><script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: THEME }} /></head>

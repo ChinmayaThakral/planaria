@@ -26,6 +26,7 @@ You need Node.js 20.9 or newer, and Python 3 for the tests. On Windows also Git 
     node testing/run.mjs "some words"                                     # only the tests whose name matches
     npm run package && PLANARIA_DIST=1 npm test                           # the same tests on the package people install
     PLANARIA_BROWSER=firefox npm test                                     # the same in another engine; webkit is Safari's
+    npm run web && node testing/web.mjs                                   # the light version, as plain files in web/
     npm run package && node desktop/build.mjs --app                       # the app, on a Mac or on Windows, in release/
     node testing/desktop.mjs                                              # uses that app, without showing a window
 

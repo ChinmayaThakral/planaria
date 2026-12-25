@@ -3,6 +3,7 @@ There is no account and no telemetry. Everything is on your computer.
 | What | Where |
 |---|---|
 | Conversations | In the app or your browser, and as a copy in `~/.planaria/sessions` |
+| Conversations in the [light version](https://github.com/ChinmayaThakral/planaria/wiki/Light-version) | Only in that browser |
 | Keys, machines and settings | In the app or the browser you typed them into |
 | Your ChatGPT sign-in | `~/.planaria/chatgpt.json` |
 | Connectors for Claude Code and other agents | `~/.planaria/agents` |
@@ -28,7 +29,11 @@ You can open the same conversation in two tabs, or in the app and in a browser. 
 
 ## Take a conversation out
 
-`/export` saves it as Markdown, without your keys. To go on with it in Claude Code, Codex or another agent in the terminal, click the folder button and **Go on in the terminal**. The other way round, **Continue a session from another agent** brings one in.
+**To go on with it on another device:** click the dots next to its name, then **Save as a file, to go on elsewhere**. The file holds every word, step and result, and none of your keys. Open it there with the file button next to **New session**, or drop it on the window. [More about this](https://github.com/ChinmayaThakral/planaria/wiki/Light-version#take-a-conversation-with-you).
+
+**To read or share it:** `/export` saves it as Markdown, without your keys.
+
+**To go on in the terminal**, in Claude Code, Codex or another agent, click the folder button and **Go on in the terminal**. The other way round, **Continue a session from another agent** brings one in.
 
 ## Delete
 

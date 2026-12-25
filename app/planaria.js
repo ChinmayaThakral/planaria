@@ -3,11 +3,11 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import * as core from '../lib/core.js';
 import Composer from '../components/Composer.js';
 import { ContextBar } from '../components/ContextBar.js';
-import Dialogs from '../components/Dialogs.js';
+import Dialogs, { OpenRouter } from '../components/Dialogs.js';
 import Guard from '../components/Guard.js';
 import { Icon, Mark } from '../components/icons.js';
 import SidePane from '../components/SidePane.js';
-import Sidebar from '../components/Sidebar.js';
+import Sidebar, { OpenFile } from '../components/Sidebar.js';
 import Transcript from '../components/Transcript.js';
 
 const keys = (e) => {
@@ -24,16 +24,23 @@ const keys = (e) => {
 // A click anywhere else closes an open menu.
 const away = (e) => { if (core.state.ui.menu && !e.target.closest('.menu, .pill, .row-more')) core.ui({ menu: null }); };
 
+// A file can be dropped anywhere. Without this, the browser would open it in place of the app.
+const over = (e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); };
+const drop = (e) => { if (e.defaultPrevented || !e.dataTransfer?.files.length) return; e.preventDefault(); core.takeFiles([...e.dataTransfer.files]); };
+
 export default function Planaria() {
   useSyncExternalStore(core.subscribe, core.getVersion, () => 0);
   const [failed, setFailed] = useState(null);
+  const [framed, setFramed] = useState(false);
   useEffect(() => {
+    if (core.WEB && window.top !== window) { setFramed(true); return undefined; } // another site could lay something over it
     core.init().catch((error) => setFailed({ error }));
-    addEventListener('keydown', keys);
-    addEventListener('mousedown', away);
-    return () => { removeEventListener('keydown', keys); removeEventListener('mousedown', away); };
+    const heard = [['keydown', keys], ['mousedown', away], ['dragover', over], ['drop', drop]];
+    for (const [what, how] of heard) addEventListener(what, how);
+    return () => { for (const [what, how] of heard) removeEventListener(what, how); };
   }, []);
   if (failed) throw failed.error; // app/error.js says so, instead of an empty page
+  if (framed) return <p className="opening"><a href={window.location.pathname} target="_blank" rel="noreferrer">Open Planaria in a tab of its own</a></p>;
   const { state } = core;
   if (!state.loaded) return null;
   const s = core.current();
@@ -87,17 +94,19 @@ function Header({ s }) {
 // The first start. What can do the work is often on this computer already, and then it is one click.
 function Start() {
   const { near, agents, account } = core.state;
-  useEffect(() => { core.lookNearby(); addEventListener('focus', core.lookNearby); return () => removeEventListener('focus', core.lookNearby); }, []); // you may come back from installing something
+  useEffect(() => { if (core.WEB) return undefined; core.lookNearby(); addEventListener('focus', core.lookNearby); return () => removeEventListener('focus', core.lookNearby); }, []); // you may come back from installing something
   const found = [
     ...near.map((m) => ({ id: m.kind, name: core.KINDS[m.kind].label, about: 'Runs here, so nothing leaves this computer', use: () => core.startWithServer(m) })),
     ...(agents.known || []).filter((a) => a.found).map((a) => ({ id: a.id, name: a.name, about: `Uses ${a.plan || 'what you set up there'}${a.needs ? ', and downloads its connector once' : ''}`, needs: a.needs, use: () => core.startWithAgent(a) })),
   ];
   return (
     <div className="notice" data-testid="no-key-notice">
-      <p>{found.length ? 'Choose what does the work first. You can change it at any moment, also in the middle of a conversation.' : 'To start, connect a plan you have, a key for a model service, or a machine of your own.'}</p>
+      <p>{found.length ? 'Choose what does the work first. You can change it at any moment, also in the middle of a conversation.' : core.WEB ? 'To start, connect a service for models, or a machine of your own.' : 'To start, connect a plan you have, a key for a model service, or a machine of your own.'}</p>
       {found.map((f) => <div key={f.id} className="machine" data-testid="near" data-kind={f.id}><span className="machine-name">{f.name}<span className="quiet" title={f.needs && `Open source, from npm: ${f.needs}`}>{f.about}</span></span><button className="button small" disabled={Boolean(agents.busy)} onClick={f.use} aria-label={`Use it: ${f.name}`} data-testid="near-use">{agents.busy === f.id ? (f.needs ? 'Setting up…' : 'Starting…') : 'Use it'}</button></div>)}
       {agents.error && !agents.busy && <p className="bad" data-testid="near-error">{agents.error}</p>}
-      <div className="buttons"><button className={found.length ? 'button' : 'button primary'} data-testid="notice-open-settings" onClick={() => core.openDialog('settings')}>Open settings</button><button className="button" data-testid="notice-chatgpt" onClick={() => core.signInChatgpt()}>{account.pending ? 'Waiting for you in the other tab. Open it again' : 'Sign in with ChatGPT'}</button><button className="button" onClick={() => core.openDialog('machine')}>Add a machine</button></div>
+      <div className="buttons">{core.WEB && <OpenRouter className="button primary" />}<button className={found.length || core.WEB ? 'button' : 'button primary'} data-testid="notice-open-settings" onClick={() => core.openDialog('settings')}>Open settings</button>{!core.WEB && <button className="button" data-testid="notice-chatgpt" onClick={() => core.signInChatgpt()}>{account.pending ? 'Waiting for you in the other tab. Open it again' : 'Sign in with ChatGPT'}</button>}<button className="button" onClick={() => core.openDialog('machine')}>Add a machine</button></div>
+      {core.WEB && <p>Or go on with a conversation from your computer: save it there as a file, from its menu in the sidebar, and open that here. <OpenFile className="linkish" id="start-open-file">Open a file</OpenFile></p>}
+      {core.WEB && <p className="quiet">This is the light version. It runs in your browser, and your files and conversations stay there. For your own folders, commands and plans, get <a className="linkish" href={core.GET_APP} target="_blank" rel="noreferrer">the app</a>.</p>}
     </div>
   );
 }

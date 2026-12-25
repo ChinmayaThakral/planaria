@@ -6,7 +6,8 @@ nowhere else.
 
 | Where the model runs | What to do |
 |---|---|
-| OpenRouter, Venice, Abliteration | Paste your key under Services |
+| OpenRouter | **Sign in with OpenRouter** under Services. You agree on their page, with nothing to copy, and can give the key a limit there. Or paste a key |
+| Venice, Abliteration | Paste your key under Services |
 | Ollama, LM Studio, vLLM, or any OpenAI-compatible server | **Add a machine**: a name and its address |
 | A plan you already pay for | See below |
 
@@ -64,5 +65,7 @@ sudo systemctl edit ollama
 `OLLAMA_HOST=0.0.0.0` also works, but then everybody on the same Wi-Fi can use that machine without a password. Never forward the port on your router: Ollama and LM Studio have no login.
 
 In LM Studio, switch on "Enable CORS" and "Serve on local network". For vLLM, start it with `--allowed-origins '["http://localhost:8766", "http://localhost:8769"]'`: the first is the page that the `planaria` command opens, the second is the app.
+
+The [light version](web.md) is a page from the internet, so a machine has to let it in as well. [What that takes](web.md#your-own-machines).
 
 **Window.** Ollama starts most models with a very small window and silently drops what does not fit. This app asks for 32,768 tokens instead. You can change that per machine: more needs more memory there.

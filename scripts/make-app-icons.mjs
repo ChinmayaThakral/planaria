@@ -1,5 +1,6 @@
 // Draws the icons of the desktop app from the mark in app/icon.svg:   node scripts/make-app-icons.mjs
-// It writes desktop/icon.icns for the Mac and desktop/icon.ico for Windows. Needs a Mac (iconutil) and Playwright, as the
+// It writes desktop/icon.icns for the Mac, desktop/icon.ico for Windows, and the pictures a phone or a browser puts on its
+// home screen (public/icon-*.png and app/apple-icon.png). Needs a Mac (iconutil) and Playwright, as the
 // tests do. Change this script, not the files it writes.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -12,9 +13,9 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const mark = readFileSync(path.join(root, 'app/icon.svg'), 'utf8').replace(/^<svg[^>]*>|<\/svg>\s*$/g, '');
 
 // A Mac expects a tile with room around it and a soft shadow, Windows one that fills its place.
-const tile = ({ inset, round, shadow }) => {
+const tile = ({ inset, round, shadow, part = 0.66 }) => {
   const side = 1024 - 2 * inset;
-  const scale = (side * 0.66) / 24;
+  const scale = (side * part) / 24;
   const at = 512 - 12 * scale;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A2A22"/><stop offset="1" stop-color="#15110F"/></linearGradient><filter id="s" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000000" flood-opacity=".3"/></filter></defs><rect x="${inset}" y="${inset}" width="${side}" height="${side}" rx="${round}" fill="url(#g)" ${shadow ? 'filter="url(#s)"' : ''}/><rect x="${inset + 3}" y="${inset + 3}" width="${side - 6}" height="${side - 6}" rx="${round - 3}" fill="none" stroke="#FFFFFF" stroke-opacity=".09" stroke-width="6"/><g transform="translate(${at} ${at}) scale(${scale})">${mark}</g></svg>`;
 };
@@ -55,5 +56,8 @@ index.writeUInt16LE(1, 2); index.writeUInt16LE(parts.length, 4);
 let at = index.length;
 parts.forEach(([n, bytes], i) => { const o = 6 + 16 * i; index[o] = n % 256; index[o + 1] = n % 256; index.writeUInt16LE(1, o + 4); index.writeUInt16LE(32, o + 6); index.writeUInt32LE(bytes.length, o + 8); index.writeUInt32LE(at, o + 12); at += bytes.length; });
 writeFileSync(path.join(root, 'desktop/icon.ico'), Buffer.concat([index, ...parts.map(([, bytes]) => bytes)]));
+// A phone cuts a full square into its own shape, so nothing may stand near the edge.
+const full = tile({ inset: 0, round: 0, shadow: false, part: 0.52 });
+for (const [file, svg, n] of [['public/icon-192.png', win, 192], ['public/icon-512.png', win, 512], ['public/icon-full-512.png', full, 512], ['app/apple-icon.png', full, 180]]) writeFileSync(path.join(root, file), Buffer.from((await draw(svg, n)).png, 'base64'));
 await browser.close();
-console.log('desktop/icon.icns and desktop/icon.ico are drawn');
+console.log('The icons in desktop/, public/ and app/ are drawn');

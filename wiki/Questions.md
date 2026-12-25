@@ -24,7 +24,7 @@ No. It is made for one person on one computer.
 
 ## Is there a version for the phone, or one on the web?
 
-Not yet. [What is planned](https://github.com/ChinmayaThakral/planaria/blob/main/ROADMAP.md).
+Yes, there is a [light version](https://github.com/ChinmayaThakral/planaria/wiki/Light-version) in the browser that also works on a phone. It can do everything except reach your folders, run commands, look things up on the web, and use your plans. A conversation can go from the app to the phone and back. There is no app in the App Store or the Play Store.
 
 ## Why is there no Linux app?
 

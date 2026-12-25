@@ -15,6 +15,8 @@
 </p>
 
 <p>
+  <a href="https://chinmayathakral.github.io/planaria/app/"><b>Try it in your browser</b></a>
+  &nbsp;&middot;&nbsp;
   <a href="#start"><b>Start</b></a>
   &nbsp;&middot;&nbsp;
   <a href="#deepseek-without-refusals"><b>DeepSeek</b></a>
@@ -114,6 +116,10 @@ Here that is [a team](#several-models-on-one-job).
 
 ## Start
 
+**Only want to try it?** [Open the light version in your browser](https://chinmayathakral.github.io/planaria/app/). There is nothing to
+install, and it works on a phone too. Models take turns in it as in the app. To work in your folders, run
+commands and use your plans, you need one of the two below. [What it can do](docs/web.md).
+
 ### As an app
 
 For macOS 13 or Windows 10 and everything newer. It brings what it needs, so nothing has to be there
@@ -175,6 +181,7 @@ Windows and Linux) and connect what you have:
 | No model yet | Add Ollama and press **Get a model**. DeepSeek without refusals comes first |
 | A Claude, SuperGrok, Google AI, Copilot, Cursor or Kimi plan | Install that company's own program and sign in there. The app finds and starts it |
 | A ChatGPT plan | Sign in with ChatGPT, OpenAI's own way for apps on your computer |
+| An account at OpenRouter | Press **Sign in with OpenRouter**. There is nothing to copy |
 | An API key | Paste it for OpenRouter, Venice or Abliteration |
 
 [How to connect everything](docs/models.md), also machines in other places. In the terminal,
@@ -313,7 +320,7 @@ Claude Code follow their own settings. [All of it, with the limits](docs/safety.
 
 | | |
 |---|---|
-| **Works, and is tested** | More than 200 browser tests with pretend models and a pretend agent, on every change, on macOS, Windows and Linux, in the engines of Chrome, Firefox and Safari. They run on the very package you install, and on each of the four apps before a release |
+| **Works, and is tested** | More than 200 browser tests with pretend models and a pretend agent, on every change, on macOS, Windows and Linux, in the engines of Chrome, Firefox and Safari. They run on the very package you install, and on each of the four apps before a release. The light version has tests of its own |
 | **Tried with real programs** | Ollama with small models up to DeepSeek R1 8B. Claude Code, Codex, OpenCode and Qwen Code were started and driven, without an account behind them |
 | **Not measured** | Real work on paid plans and keys over a longer time. Google Antigravity and Cursor. How much rescue, second look and a team help with real models |
 | **Not there** | MCP, hooks and skills of its own (agents such as Claude Code bring theirs), a sandbox around commands, apps that are signed and update themselves |
@@ -373,6 +380,15 @@ On this computer, whole, however long they get: in the storage of the app or you
 copy in <code>~/.planaria/sessions</code> that only your account can read. From there the app, the command
 and another browser all find them again. You can switch the copy off in Settings. Export one as Markdown
 with <code>/export</code>.
+</details>
+
+<details>
+<summary><b>Can I go on with a conversation on my phone, or on another computer?</b></summary>
+<br>
+Yes. Click the dots next to its name, then <b>Save as a file, to go on elsewhere</b>, and open that file
+there: in the app, or in the <a href="https://chinmayathakral.github.io/planaria/app/">light version</a>. Every word
+comes along, and none of your keys. The project stays in its folder on your computer. The same way brings
+the conversation back, and only what is new is added. <a href="docs/web.md">How it works</a>.
 </details>
 
 <details>

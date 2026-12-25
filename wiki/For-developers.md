@@ -32,6 +32,14 @@ npm run package && PLANARIA_DIST=1 npm test
 
 The tests use ports 8767 and 8768 and a pretend model written in Python 3. They never touch your sessions, keys or money.
 
+## The light version
+
+```bash
+npm run web && node testing/web.mjs
+```
+
+The first command writes the page as plain files into `web/`, the second one tries it the way GitHub Pages serves it.
+
 ## The apps
 
 ```bash
@@ -56,9 +64,10 @@ The first line puts the app into `release/`, the second one tries it without sho
 
 ## A release
 
-1. The same version in `package.json`, `lib/version.js` and `CHANGELOG.md`. `npm run check` compares them.
+1. The same version in `package.json`, `lib/version.js`, `docs/index.html` and `CHANGELOG.md`. `npm run check` compares them.
 2. Everything green on GitHub, then a tag such as `v0.2.0`.
 3. The workflow **Release** builds the package and the apps from that tag, tries them once more, and puts them on the release page with their fingerprints.
+4. Then the workflow **Pages** builds the light version from the same tag and puts it next to the project page.
 
 ## This wiki
 

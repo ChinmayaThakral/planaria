@@ -45,3 +45,7 @@ jobs:
         env:
           PLANARIA_DIST: '1'
           PLANARIA_BROWSER: ${{ matrix.browser }}
+      - run: npm run web && node testing/web.mjs # the light version
+        if: matrix.browser
+        env:
+          PLANARIA_BROWSER: ${{ matrix.browser }}

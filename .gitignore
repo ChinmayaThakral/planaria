@@ -2,6 +2,8 @@ node_modules/
 .next/
 .next-package/
 dist/
+.web/
+web/
 *.tgz
 .DS_Store
 *.local

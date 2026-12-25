@@ -7,6 +7,7 @@ import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { handover, readStep } from '../lib/agents.js';
+import { asMore, asNew, holdsAll, pack, unpack } from '../lib/carry.js';
 import { conversation, fit, lookBack, measure } from '../lib/context.js';
 import { fromFolder, globMatcher, inGitDir, isElsewhere, isSecretPath } from '../lib/glob.js';
 import { goalSaid, goalSteps } from '../lib/goal.js';
@@ -25,6 +26,7 @@ const wrong = [];
 let done = 0;
 const same = (what, got, want) => { done++; if (JSON.stringify(got) !== JSON.stringify(want)) wrong.push(`${what}: expected ${JSON.stringify(want)}, got ${JSON.stringify(got)}`); };
 const hasNoKey = (what, text) => same(what, /did not accept/.test(text), false);
+const pickOf = (x, names) => Object.fromEntries(names.map((k) => [k, x[k]]));
 const tried = (job) => { try { return job(); } catch (e) { return `refused: ${e.message}`; } };
 
 // ---------- where a path leads ----------
@@ -588,6 +590,51 @@ const [core, commands, modes] = ['lib/core.js', 'wiki/Commands-and-shortcuts.md'
 for (const [, name] of /COMMANDS = \[([\s\S]*?)\n\];/.exec(core)[1].matchAll(/name: '(\w+)'/g)) same(`wiki: /${name}`, commands.includes(`| \`/${name}`), true);
 for (const [, name] of /USAGE = `([^`]*)`/.exec(page('bin/planaria.mjs'))[1].matchAll(/^planaria (\w+) /gm)) same(`wiki: planaria ${name}`, commands.includes(`| \`planaria ${name}\``), true);
 for (const [, id, name] of /MODES = \[([\s\S]*?)\n\];/.exec(core)[1].matchAll(/id: '(\w+)', name: '([^']+)'/g)) same(`wiki: ${name}`, modes.includes(`| **${name}** (\`/mode ${id}\`)`), true);
+
+// ---------- a conversation as a file ----------
+
+{
+  const file = (parts, name = 'fruit.planaria') => Object.assign(new Blob(parts), { name });
+  const words = 'Zuerst: \u00fc\u4f60\n\ttabs "quotes" \\ and \ud83c\udf4e, half a sign \ud83c, a null \u0000 and __proto__';
+  const items = [
+    { id: 'a1', type: 'user', text: words },
+    { id: 'a2', type: 'assistant', text: '', calls: [{ id: 'c1', name: 'write_file', args: '{"path":"x.txt"}' }], by: { key: 'k', name: 'M' }, signed: 'abc' },
+    { id: 'a3', type: 'tool', callId: 'c1', name: 'write_file', status: 'done', output: 'x'.repeat(300_000), undo: [{ t: 1, path: 'x.txt', at: 0, put: '', take: 1, was: false, is: true, sum: '1.5' }] },
+    { id: 'a4', type: 'user', text: 'Look', images: [`data:image/png;base64,${'A'.repeat(2_000_000)}`] },
+  ];
+  const head = { id: 'fruit0000001', title: ' Fruit ', named: true, folder: null, files: { 'x.txt': 'x', '../../evil.txt': 'no', '/etc/x': 'no', 'a/../b.txt': 'no' }, originals: { 'x.txt': null }, order: items.map((it) => it.id), mode: 'bypass', allow: { run_command: ['rm'] }, queue: [{ text: 'send me' }], agents: { claude: { id: 'z' } }, preview: { kind: 'address', url: 'http://localhost:3000' }, seen: { 'aaaa-1': 3, bad: 'x', worse: -2 }, saved: 5, model: { provider: 'here', id: 'm' }, planner: { provider: 'gone', id: 'm' }, team: [{ provider: 'here', id: 'n' }, { provider: 'gone', id: 'n' }, 7], plan: [{ title: 'One', status: 'done' }, { title: 2 }, null], goal: { text: 'All of it', at: 4 }, usage: { in: 5, out: 'x', cost: 1, models: { k: { name: 'M', on: 'S', in: 5 }, bad: 3 } }, sources: { project: 'full', pins: ['/etc/passwd'], sessions: ['other0000001'], docs: [{ url: 'https://a.example', title: 'A', text: 'Read' }, { url: 'http://192.168.0.1/' }] } };
+  const lines = pack(head, items, '1.2.3');
+  const got = await unpack(file(lines));
+  same('a conversation as a file: every word comes back', [got.items, got.lost], [items, 0]);
+  same('a conversation as a file: what belongs to this place stays here', ['allow', 'queue', 'agents', 'preview'].filter((k) => k in got.head), []);
+  const crumbs = []; // the same file in pieces of odd sizes, also in the middle of a letter
+  { const all = new Uint8Array(await file(lines.slice(0, 2)).arrayBuffer()); for (let at = 0, n = 1; at < all.length; at += n, n = (n * 7) % 13 + 1) crumbs.push(all.slice(at, at + n)); }
+  same('a conversation as a file: read in small pieces', (await unpack({ name: 'x', size: 1, stream: () => new ReadableStream({ start(c) { crumbs.forEach((x) => c.enqueue(x)); c.close(); } }) })).items, items.slice(0, 1));
+  const says = async (parts, name) => { try { return (await unpack(file(parts, name))).lost; } catch (e) { return e.message; } };
+  same('a conversation as a file: something else', [await says(['# Notes\n'], 'notes.md'), await says(['{"a":1}\n']), await says([]), await says(['[1]'])], ['notes.md is not a conversation from Planaria.', ...Array(3).fill('fruit.planaria is not a conversation from Planaria.')]);
+  same('a conversation as a file: from a later version', await says([lines[0].replace('"planaria-conversation":1', '"planaria-conversation":2')]), 'fruit.planaria comes from a newer version of Planaria. Update this one first.');
+  same('a conversation as a file: cut off or damaged', [await says([lines.join('').slice(0, -900_000)]), await says([lines[0], lines[1], '{"id":\n', lines[3], lines[3], lines[4]])], [1, 2]);
+  same('a conversation as a file: one endless line', await says([`{"${'x'.repeat(100_000_001)}`]), 'fruit.planaria is not a conversation from Planaria.');
+
+  const base = { id: 'base00000001', title: 'New session', created: 1, updated: 1, mode: 'bypass', model: { provider: 'here', id: 'usual' }, effort: 'default', sources: { project: 'auto', pins: ['mine'], sessions: [], docs: [] }, files: {}, originals: {}, order: [] };
+  const known = (m) => m.provider === 'here';
+  const made = asNew({ head, items }, base, known);
+  const { id, title, mode, allow, queue, agents, preview, files, seen, model, planner, team, plan, goal, usage, sources, order } = made.head;
+  same('a file from anybody: it allows itself nothing', { mode, allow, queue, agents, preview, pins: sources.pins, sessions: sources.sessions, project: sources.project }, { mode: 'ask', allow: {}, queue: [], preview: null, pins: [], sessions: [], project: 'auto' });
+  same('a file from anybody: files stay inside', files, { 'x.txt': 'x' });
+  same('a file from anybody: nothing is looked up for it', sources.docs, [{ url: 'https://a.example', title: 'A', text: 'Read' }]);
+  same('a file from anybody: only sound facts', { id, title, seen, model, planner, team, plan, goal, in: usage.in, out: usage.out, models: Object.keys(usage.models), order }, { id: 'fruit0000001', title: 'Fruit', seen: { 'aaaa-1': 3 }, model: { provider: 'here', id: 'm' }, planner: null, team: [{ provider: 'here', id: 'n' }], plan: [{ title: 'One', status: 'done' }], goal: { text: 'All of it', at: 4 }, in: 5, out: 0, models: ['k'], order: ['a1', 'a2', 'a3', 'a4'] });
+  same('a file from anybody: going back only concerns its own files', made.items[2].undo.map((u) => u.in), ['']);
+  const inFolder = asNew({ head: { ...head, folder: '/work/app', id: '../../x' }, items }, base, known);
+  same('a file from anybody: nothing for a folder', [inFolder.items[2].undo, inFolder.head.originals, inFolder.head.files, inFolder.head.id], [undefined, {}, {}, 'base00000001']);
+  same('a file from anybody: nothing but nonsense in it', Object.keys(asNew({ head: { sources: 3, usage: null, team: {}, plan: 'x', files: [], seen: [], goal: 'x', model: 'x' }, items: [] }, base, known).head).length > 10, true);
+
+  const mine = { ...base, id: 'fruit0000001', folder: '/work/app', mode: 'accept', allow: { read: true }, agents: { claude: { id: 'z' } }, files: {}, originals: { 'x.txt': 'old' } };
+  const more = asMore(mine, items.slice(0, 3), asNew({ head, items: [...items.slice(0, 2), { ...items[2], undo: [{ path: 'evil' }] }, items[3], { id: 'a5', type: 'tool', undo: [{ path: 'evil' }] }] }, base, known));
+  same('a file goes on: what belongs to this place stays', pickOf(more.head, ['folder', 'mode', 'allow', 'agents', 'originals', 'title', 'seen']), { folder: '/work/app', mode: 'accept', allow: { read: true }, agents: { claude: { id: 'z' } }, originals: { 'x.txt': 'old' }, title: 'Fruit', seen: { 'aaaa-1': 3 } });
+  same('a file goes on: how to undo a change is known here, not in the file', more.items.map((it) => it.undo?.[0].path), [undefined, undefined, 'x.txt', undefined, undefined]);
+  same('a file goes on: only when it has every word', [holdsAll(items, items.slice(0, 2)), holdsAll(items.slice(1), items.slice(0, 2)), holdsAll([{ ...items[0], text: 'other' }, items[1]], items.slice(0, 2))], [true, false, false]);
+}
 
 console.log(wrong.length ? `${wrong.length} of ${done} rules are wrong:\n  ${wrong.join('\n  ')}` : `${done} rules are right`);
 process.exit(wrong.length ? 1 : 0);

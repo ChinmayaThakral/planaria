@@ -4,6 +4,19 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 1.0, the way sessions are stored may still change; if it does, the release says so and brings old
 sessions along.
 
+## 0.3.0, 2026-12-26
+
+- **A light version in the browser**, also on a phone: https://chinmayathakral.github.io/planaria/app/. There is nothing
+  to install, and no server of ours is behind it. Models take turns in one conversation word for word, as in the app,
+  and goals and teams work too. Folders, commands, plans and coding agents need the app or the command.
+  [What it can do](https://github.com/ChinmayaThakral/planaria/blob/main/docs/web.md).
+- **Take a conversation along.** Save it as a file, open that on another device and go on there. Every word, step and
+  result is in it, and none of your keys. On the way back only what is new is added. If it went on in both places, both
+  stay.
+- **OpenRouter with one click**, in the app too. You agree on their page, and there is nothing to copy. The page suggests
+  a limit of 10 dollars for the key, which you can change there.
+- The guides on the project page have a look of their own, also in the dark, and load nothing from other addresses.
+
 ## 0.2.0, 2026-12-26
 
 - **An app for macOS and Windows.** It has a window of its own and brings what it needs, so neither
