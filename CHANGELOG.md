@@ -42,6 +42,9 @@ Fixed:
 - An answer of the local server that was cut off counted as an empty one, and could end the page.
 - When the disk was full, saving a file destroyed what was in it. The old text stays now.
 - In a folder with more than 60,000 files, a search could say that nothing was found without having looked everywhere.
+- One closed folder, such as the data of a database, made the whole list of files fail. Now it says so at that folder.
+- Text files that are not in UTF-8 (UTF-16 and Windows-1252) can be read and changed, and stay what they are.
+- Files with the line ends of Windows keep them when a model writes them anew or edits a few lines.
 - A file pattern with many stars could stop the local server.
 - With two tabs open, the one that saved last could write over messages, typed text and keys of the other.
 - Pictures of a waiting message were lost after Stop, and attached ones after a look at another session.

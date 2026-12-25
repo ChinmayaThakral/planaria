@@ -7,11 +7,12 @@ import { goalSaid, goalSteps } from '../lib/goal.js';
 import { FORMS, patience, toldCalls } from '../lib/models.js';
 import { toResponses } from '../lib/responses.js';
 import { pictureNote } from '../lib/text.js';
-import { guard } from '../lib/server/local.js';
+import { copies } from '../lib/server/copies.js';
+import { bytesOf, guard, textIn } from '../lib/server/local.js';
 import { addressKind } from '../lib/server/web.js';
 import { drivePath, isSystemFolder, oddName, shortName } from '../lib/server/windows.js';
 import { changedBy, dealOut, endTeam, laneNames, partText, teamBlock, teamReport } from '../lib/team.js';
-import { INSTALL_HINT, cleanPath, commandRisks } from '../lib/tools.js';
+import { INSTALL_HINT, cleanPath, closeMatch, commandRisks, inStyleOf } from '../lib/tools.js';
 
 const wrong = [];
 let done = 0;
@@ -356,6 +357,22 @@ same('every kind of service gets every picture, at its place', unseen.slice(0, 4
   const text = handover(talk, { folder: '/project', whole: true, mark: 'mark1', images: false });
   same('agent: a picture it cannot see', [text.filter((b) => b.type === 'image').length, text[0].text.includes(pictureNote(2))], [0, true]);
 }
+
+// ---------- old text files, and the line ends of Windows ----------
+
+for (const [name, bytes, text, coding] of [
+  ['plain', Buffer.from('gr\u00fc\u00dfe\n'), 'gr\u00fc\u00dfe\n', undefined], ['with a first mark', Buffer.from('\ufeffone\r\n'), '\ufeffone\r\n', undefined], ['UTF-16', Buffer.from('\ufeffgr\u00fc\u00dfe \u4f60\r\n', 'utf16le'), '\ufeffgr\u00fc\u00dfe \u4f60\r\n', 'UTF-16'],
+  ['one byte for each letter', Buffer.from([0x67, 0x72, 0xfc, 0xdf, 0x65, 0x20, 0x80, 0x20, 0x93, 0x0d, 0x0a]), 'gr\u00fc\u00dfe \u20ac \u201c\r\n', 'Windows-1252'], ['every byte there is', Buffer.from(Array.from({ length: 224 }, (_, i) => i + 32).filter((b) => b !== 127)), null, 'Windows-1252'],
+]) {
+  const got = textIn(bytes);
+  same(`a text file, ${name}`, [text === null || got.text === text, got.coding, bytesOf(got.text, got.coding, 'x').equals(bytes)], [true, coding, true]);
+}
+for (const [name, bytes] of [['a picture', [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]], ['with zeros', [65, 0, 66]], ['UTF-32', [0xff, 0xfe, 0, 0, 65, 0, 0, 0]], ['half a letter in UTF-16', [0xff, 0xfe, 65, 0, 66]]]) same(`no text file: ${name}`, textIn(Buffer.from(bytes)), null);
+same('a letter that an old file has no room for', tried(() => bytesOf('gr\u00fc\u00df \u4f60', 'Windows-1252', 'old.txt')).startsWith('refused: old.txt is an old text file (Windows-1252) that has no room for "\u4f60"'), true);
+for (const [name, before, text, want] of [
+  ['line ends stay those of Windows', 'a\r\nb\r\n', 'a\nc\n', 'a\r\nc\r\n'], ['unless they are given', 'a\r\nb\r\n', 'a\r\nc\n', 'a\r\nc\n'], ['or the file has both kinds', 'a\r\nb\n', 'a\nc\n', 'a\nc\n'], ['others stay as well', 'a\nb\n', 'c\n', 'c\n'], ['so does the first mark', '\ufeffa\n', 'c\n', '\ufeffc\n'],
+]) same(`a file written anew: ${name}`, inStyleOf(before, text), want);
+same('an edit with other spaces leaves every other line alone', closeMatch('one\r\ntwo\nif (a) {\r\n    b();\r\n}\nend\r\n', 'if (a) {\n  b();\n}', 'if (a) {\n  c();\n}'), 'one\r\ntwo\nif (a) {\r\n    c();\r\n}\nend\r\n');
 
 // ---------- calls written down in words ----------
 

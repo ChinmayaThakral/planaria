@@ -67,6 +67,7 @@ def scripts(name, step, messages, tools):
         'markdown': [{'text': '## A heading\n\n- one\n- two\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```js\nconst x = 1;\n```\n\nSee `notes.txt` and [a link](https://example.com/). ![pic](https://evil.example/?leak=1) <img src=x onerror="window.__hacked=1"> [bad](javascript:window.__hacked=1)'}],
         'write file': [call('write_file', path='notes.txt', content='first line\nsecond line\n'), {'text': 'I wrote `notes.txt`.'}],
         'edit file': [call('read_file', path='notes.txt'), call('edit_file', path='notes.txt', old_text='second line', new_text='second line, edited'), call('read_file', path='notes.txt'), {'text': 'Edited.'}],
+        'edit old': [call('read_file', path='old.txt'), call('edit_file', path='old.txt', old_text='zwei\nd', new_text='zwei \u20ac\nD'), call('list_files', recursive=True), call('search_files', query='Drei'), {'text': 'The old one is edited.'}],
         'edit loose': [call('write_file', path='loose.py', content='def go():\n    if True:\n        return 1\n'), call('edit_file', path='loose.py', old_text='if True:\n  return 1', new_text='if True:\n  print(1)\n  return 2'), {'text': 'Edited loosely.'}],
         'edit wrong': [call('edit_file', path='notes.txt', old_text='not in there', new_text='x'), {'text': 'That failed: ' + last[:80]}],
         'overwrite blind': [call('write_file', path='unseen.txt', content='gone'), {'text': 'Result: ' + last[:120]}],
