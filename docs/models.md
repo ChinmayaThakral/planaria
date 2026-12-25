@@ -1,6 +1,6 @@
 # Connecting your models
 
-Open **Settings** (Cmd+,). Type keys there and nowhere else.
+Open **Settings** (Cmd+, or Ctrl+,). Type keys there and nowhere else.
 
 | Where the model runs | What to do |
 |---|---|
@@ -34,7 +34,7 @@ Why the difference: OpenAI allows other apps to use a ChatGPT plan. Anthropic, x
 
 Such a program brings tools of its own, so it reads and writes by itself. It still gets the whole conversation, still asks through the cards of this app, and everything it does is kept as ordinary steps that the next model sees. API keys in your terminal are hidden from it, so it cannot quietly bill per use.
 
-Plans only work when you start the app with the `planaria` command. Without its browser pass, any program on your computer could spend them.
+Plans work in the app, and in the browser that the `planaria` command opened. Without their secret pass, any program on your computer could spend them.
 
 **Quotio** is there too, as a kind of machine (its proxy usually runs on port 8317 and has a key of its own). You do not need it for any plan above. If you use it, connect only accounts whose provider allows it. Google suspends accounts that are used through such a proxy, and Anthropic does not permit it for Claude plans.
 
@@ -61,6 +61,6 @@ sudo systemctl edit ollama
 
 `OLLAMA_HOST=0.0.0.0` also works, but then everybody on the same Wi-Fi can use that machine without a password. Never forward the port on your router: Ollama and LM Studio have no login.
 
-In LM Studio, switch on "Enable CORS" and "Serve on local network". For vLLM, start it with `--allowed-origins '["http://localhost:8766"]'`.
+In LM Studio, switch on "Enable CORS" and "Serve on local network". For vLLM, start it with `--allowed-origins '["http://localhost:8766", "http://localhost:8769"]'`: the first is the page that the `planaria` command opens, the second is the app.
 
 **Window.** Ollama starts most models with a very small window and silently drops what does not fit. This app asks for 32,768 tokens instead. You can change that per machine: more needs more memory there.

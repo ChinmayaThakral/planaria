@@ -4,6 +4,15 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 1.0, the way sessions are stored may still change; if it does, the release says so and brings old
 sessions along.
 
+## 0.2.0, 2026-12-25
+
+- **An app for macOS and Windows.** It has a window of its own and brings what it needs, so neither
+  Node.js nor a terminal has to be there. It is not signed: the README says what to click the first time.
+- **Windows without WSL**, in the app and with the `planaria` command. Commands run in the bash of Git for
+  Windows, and whatever a command started ends with it.
+- The app and the command find each other's sessions.
+- Commands written for PowerShell or cmd are looked at for risks as well, on every system.
+
 ## 0.1.0, 2026-12-25
 
 The first public release.

@@ -5,10 +5,6 @@ happens there.
 
 ## Next
 
-- **[An app for macOS and Windows](https://github.com/ChinmayaThakral/planaria/issues/1)**, with a window of
-  its own, for people who have neither Node.js nor a terminal open.
-- **[Windows without WSL](https://github.com/ChinmayaThakral/planaria/issues/4).** The app needs it, and the
-  command gets it too.
 - **[Numbers with real models](https://github.com/ChinmayaThakral/planaria/issues/2).** The same bench on
   DeepSeek R1 14B and 32B, Qwen 3.8 27B, Opus and GPT: alone, rescued, and with a clean start, five runs
   each. Until then the README says `not measured`.

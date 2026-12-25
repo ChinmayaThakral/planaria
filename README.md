@@ -9,7 +9,7 @@
 <p>
   <a href="https://github.com/ChinmayaThakral/planaria/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/ChinmayaThakral/planaria/actions/workflows/test.yml/badge.svg"></a>
   <a href="https://github.com/ChinmayaThakral/planaria/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/ChinmayaThakral/planaria?label=release&color=D97757&labelColor=15110F"></a>
-  <img alt="Node.js 20.9 or newer" src="https://img.shields.io/badge/node-20.9%2B-7DBE94?labelColor=15110F">
+  <img alt="For macOS, Windows and Linux" src="https://img.shields.io/badge/runs_on-macOS%2C_Windows%2C_Linux-7DBE94?labelColor=15110F">
   <img alt="No telemetry, no accounts" src="https://img.shields.io/badge/telemetry-none-6FA8DC?labelColor=15110F">
   <a href="LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-D97757?labelColor=15110F"></a>
 </p>
@@ -106,7 +106,35 @@ a model is a head.
 
 ## Start
 
-You need [Node.js](https://nodejs.org) 20.9 or newer, on macOS or Linux. On Windows, use WSL.
+### As an app
+
+For macOS 13 or Windows 10 and everything newer. It brings what it needs, so nothing has to be there
+before.
+
+| Your computer | Download |
+|---|---|
+| Mac with an Apple chip (M1 or newer) | [Planaria-mac-apple-silicon.dmg](https://github.com/ChinmayaThakral/planaria/releases/latest/download/Planaria-mac-apple-silicon.dmg) |
+| Mac with an Intel chip | [Planaria-mac-intel.dmg](https://github.com/ChinmayaThakral/planaria/releases/latest/download/Planaria-mac-intel.dmg) |
+| Windows | [Planaria-windows-x64.exe](https://github.com/ChinmayaThakral/planaria/releases/latest/download/Planaria-windows-x64.exe) |
+| Windows on Arm | [Planaria-windows-arm64.exe](https://github.com/ChinmayaThakral/planaria/releases/latest/download/Planaria-windows-arm64.exe) |
+
+**Your computer warns you the first time**, because the app is not signed. A signature costs money
+every year.
+
+- **Mac:** drag Planaria into Applications and open it. macOS says that it could not check the app.
+  Close that message, open **System Settings**, then **Privacy & Security**, scroll down and click
+  **Open Anyway**.
+- **Windows:** it says that it protected your PC. Click **More info**, then **Run anyway**. If Smart App
+  Control is on, there is no such button, and Windows lets no unsigned app in. Use the command then.
+
+On Windows, commands run in the bash of [Git for Windows](https://git-scm.com/downloads/win), so install
+that too. For a newer version, look into the **Help** menu now and then and install it over the old one.
+Your sessions stay.
+
+### From the terminal
+
+For macOS, Windows and Linux. You need [Node.js](https://nodejs.org) 20.9 or newer, and it opens in your
+browser.
 
 ```bash
 npm install -g https://github.com/ChinmayaThakral/planaria/releases/latest/download/planaria.tgz
@@ -114,8 +142,8 @@ cd your-project
 planaria .
 ```
 
-That is all. Nothing else is installed or built, and the app opens in your browser. The same
-first line brings you a newer version later. To try it without installing:
+That is all. Nothing else is installed or built. The same first line brings you a newer version
+later. To try it without installing:
 
 ```bash
 npx https://github.com/ChinmayaThakral/planaria/releases/latest/download/planaria.tgz .
@@ -127,7 +155,9 @@ Or tell the coding agent you already use:
 Install Planaria from github.com/ChinmayaThakral/planaria and open this folder with it.
 ```
 
-Then press `Cmd+,` and connect what you have:
+### Connect your models
+
+Press `Cmd+,` (`Ctrl+,` on Windows and Linux) and connect what you have:
 
 | You have | What to do |
 |---|---|
@@ -241,12 +271,13 @@ done at once.
 It runs commands on your computer, so this matters more than anything above.
 
 - The server listens on 127.0.0.1 only, refuses every request that is not the app's own page, and
-  wants a secret pass that only the browser gets that the command opened.
-- Keys stay in that browser. They go to the service they belong to, and never to the server, a
-  log, an export or a model.
+  wants a secret pass that only the window of the app has, or the browser that the command opened.
+- Keys stay there. They go to the service they belong to, and never to the server, a log, an export
+  or a model.
 - Files stay inside the folder you opened. Deleting, sending data out and reading files with keys
   always ask, whatever you allowed before.
-- No telemetry and no accounts. Apart from Next.js and React it has no dependencies.
+- No telemetry and no accounts. Apart from Next.js and React it has no dependencies. The app adds
+  Electron, which is its window, and npm.
 
 What it does **not** do: there is no container around commands you approve, and agents such as
 Claude Code follow their own settings. [All of it, with the limits](docs/safety.md). Found a hole?
@@ -256,10 +287,10 @@ Claude Code follow their own settings. [All of it, with the limits](docs/safety.
 
 | | |
 |---|---|
-| **Works, and is tested** | More than 160 browser tests with pretend models and a pretend agent, on every change, on Linux and macOS, in the engines of Chrome, Firefox and Safari. They run on the very package you install |
+| **Works, and is tested** | More than 160 browser tests with pretend models and a pretend agent, on every change, on macOS, Windows and Linux, in the engines of Chrome, Firefox and Safari. They run on the very package you install, and on each of the four apps before a release |
 | **Tried with real programs** | Ollama with small models up to DeepSeek R1 8B. Claude Code, Codex, OpenCode and Qwen Code were started and driven, without an account behind them |
 | **Not measured** | Real work on paid plans and keys over a longer time. Google Antigravity and Cursor. How much rescue and second look help with real models |
-| **Not there** | Subagents, MCP, hooks and skills of its own (agents such as Claude Code bring theirs), a sandbox around commands, Windows without WSL |
+| **Not there** | Subagents, MCP, hooks and skills of its own (agents such as Claude Code bring theirs), a sandbox around commands, apps that are signed and update themselves |
 
 What comes next is in the [roadmap](ROADMAP.md).
 
@@ -301,10 +332,19 @@ other model maker.
 <details>
 <summary><b>Where are my conversations?</b></summary>
 <br>
-On this computer, whole, however long they get: in the storage of your browser, and as a copy in
-<code>~/.planaria/sessions</code> that only your account can read. If the browser forgets them, or you open
-the app in another one, they are all there. You can switch the copy off in Settings. Export one as
-Markdown with <code>/export</code>.
+On this computer, whole, however long they get: in the storage of the app or your browser, and as a
+copy in <code>~/.planaria/sessions</code> that only your account can read. From there the app, the command
+and another browser all find them again. You can switch the copy off in Settings. Export one as Markdown
+with <code>/export</code>.
+</details>
+
+<details>
+<summary><b>How do I remove it?</b></summary>
+<br>
+If your sessions, settings and keys should go too, press <b>Reset everything</b> in Settings first. Then
+drag Planaria from Applications to the Trash, or on Windows remove it under Settings, Apps. The command
+goes with <code>npm uninstall -g planaria-code</code>. What is left lies in <code>~/.planaria</code> and can be
+deleted.
 </details>
 
 ## Contributing
@@ -326,6 +366,7 @@ npm run check && npm run build && npm test                            # house ru
     lib/                  the agent, the models, the context, the tools, the bench, the store
     lib/server/           the hands: files, commands, web, sign-in, agents
     bin/ scripts/         the command, the package, the checks, the pictures
+    desktop/              the app for macOS and Windows, a window around all of this
     public/sandbox/       sealed pages for code a model wrote
     testing/              a pretend model service, a pretend agent, the browser tests
     docs/                 models, DeepSeek, context, bench, safety, and the project page

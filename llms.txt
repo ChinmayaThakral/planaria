@@ -5,10 +5,13 @@
 > other models on Ollama, LM Studio and vLLM, with the Claude, ChatGPT and other plans people already pay for, and with
 > any OpenAI-compatible API. Open source, MIT licence, runs locally, no telemetry.
 
-Install (Node.js 20.9 or newer, macOS or Linux, Windows through WSL), then run it in a project folder:
+Install the command (Node.js 20.9 or newer; macOS, Windows or Linux), then run it in a project folder:
 
     npm install -g https://github.com/ChinmayaThakral/planaria/releases/latest/download/planaria.tgz
     planaria .
+
+Or download the app for macOS or Windows, which needs nothing else (on Windows, also install Git for Windows):
+https://github.com/ChinmayaThakral/planaria/releases/latest
 
 ## Documentation
 

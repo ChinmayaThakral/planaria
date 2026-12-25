@@ -47,7 +47,20 @@ Planaria 是涡虫。砍掉它的头，身体会长出一个新的。2013 年，
 
 ## 开始使用
 
-需要 [Node.js](https://nodejs.org) 20.9 或更新版本，macOS 或 Linux。Windows 请使用 WSL。
+**应用程序**，适用于 macOS 13 和 Windows 10 及更新版本，不需要先安装任何东西：
+
+| 你的电脑 | 下载 |
+|---|---|
+| Apple 芯片的 Mac（M1 或更新） | [Planaria-mac-apple-silicon.dmg](https://github.com/ChinmayaThakral/planaria/releases/latest/download/Planaria-mac-apple-silicon.dmg) |
+| Intel 芯片的 Mac | [Planaria-mac-intel.dmg](https://github.com/ChinmayaThakral/planaria/releases/latest/download/Planaria-mac-intel.dmg) |
+| Windows | [Planaria-windows-x64.exe](https://github.com/ChinmayaThakral/planaria/releases/latest/download/Planaria-windows-x64.exe) |
+| Arm 版 Windows | [Planaria-windows-arm64.exe](https://github.com/ChinmayaThakral/planaria/releases/latest/download/Planaria-windows-arm64.exe) |
+
+应用没有签名，因为签名每年都要付费，所以第一次打开时系统会警告。Mac：先试着打开一次，然后在
+**系统设置**，**隐私与安全性** 里往下找，点 **仍要打开**。Windows：点 **更多信息**，再点 **仍要运行**。
+在 Windows 上，命令在 [Git for Windows](https://git-scm.com/downloads/win) 的 bash 里运行，所以也请安装它。
+
+**终端**，适用于 macOS，Windows 和 Linux，需要 [Node.js](https://nodejs.org) 20.9 或更新版本：
 
 ```bash
 npm install -g https://github.com/ChinmayaThakral/planaria/releases/latest/download/planaria.tgz
@@ -55,7 +68,7 @@ cd your-project
 planaria .
 ```
 
-应用会在浏览器中打开。按 `Cmd+,` 打开设置，连接你已有的东西：运行 Ollama，LM Studio 或 vLLM 的机器，
+这样会在浏览器中打开。按 `Cmd+,`（Windows 和 Linux 上是 `Ctrl+,`）打开设置，连接你已有的东西：运行 Ollama，LM Studio 或 vLLM 的机器，
 Claude 和 ChatGPT 等订阅，或者一个 API 密钥。还没有模型？添加 Ollama，再点 **Get a model**。
 
 ## 去除拒答的 DeepSeek

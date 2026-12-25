@@ -18,13 +18,13 @@ body:
   - type: input
     id: version
     attributes:
-      label: Version, system and browser
-      placeholder: 0.1.0, macOS 26, Chrome 143
+      label: Version, system, and the app or which browser
+      placeholder: 0.2.0, macOS 26, the app
     validations:
       required: true
   - type: textarea
     id: log
     attributes:
-      label: The end of `planaria log`
-      description: Read it before you paste it.
+      label: The end of the log
+      description: The command shows it with `planaria log`. The app keeps it in server.log, on a Mac in ~/Library/Application Support/Planaria, on Windows in %APPDATA%\Planaria. Read it before you paste it.
       render: text
