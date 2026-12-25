@@ -32,13 +32,13 @@ const serve = (env) => start(process.execPath, packaged ? ['dist/server.js'] : [
 const end = (c) => { try { if (WINDOWS) spawnSync('taskkill', ['/PID', String(c.pid), '/T', '/F'], { stdio: 'ignore' }); else process.kill(-c.pid, 'SIGTERM'); } catch { /* already gone */ } };
 const stop = () => children.forEach(end);
 const history = mkdtempSync(path.join(os.tmpdir(), 'planaria-history-')); // stands in for your home folder, where Claude Code keeps its sessions
-process.on('exit', () => { stop(); rmSync(history, { recursive: true, force: true }); });
+process.on('exit', () => { stop(); try { rmSync(history, { recursive: true, force: true, maxRetries: 10 }); } catch (e) { console.log(`${history} could not be deleted: ${e.code}`); } });
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(1));
 // Not with fetch, which can end the whole program while a server stops (see bin/planaria.mjs).
 const answers = (url) => new Promise((resolve) => { get(url, (res) => { res.destroy(); resolve(true); }).on('error', () => resolve(false)); });
 const up = async (url) => { for (let i = 0; i < 100; i++) { if (await answers(url)) return; await new Promise((r) => { setTimeout(r, 200); }); } throw new Error(`${url} did not start`); };
 
-start(WINDOWS ? 'python' : 'python3', ['-I', path.join(here, 'mock_server.py'), String(MOCK)], { PLANARIA_HISTORY: history });
+start(WINDOWS ? 'python' : 'python3', ['-I', path.join(here, 'mock_server.py'), String(MOCK)], { PLANARIA_HISTORY: history, TMPDIR: history, TEMP: history, TMP: history });
 const app = serve({ PLANARIA_TESTING: '1', PLANARIA_HISTORY: history, PLANARIA_HOME: path.join(history, 'home'), PLANARIA_CHATGPT_AUTH: `http://127.0.0.1:${MOCK}/chatgpt`, PLANARIA_CHATGPT_API: `http://127.0.0.1:${MOCK}/plan`, PLANARIA_SEARCH_URL: `http://127.0.0.1:${MOCK}/search`, NEXT_TELEMETRY_DISABLED: '1' });
 await up(`http://127.0.0.1:${MOCK}/log`);
 await up('http://127.0.0.1:8767/');

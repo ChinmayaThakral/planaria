@@ -600,15 +600,21 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 send({}, reply.get('finish') or ('tool_calls' if calls else 'stop'))
                 self.wfile.write(('data: ' + json.dumps({'choices': [], 'usage': {'prompt_tokens': total, 'completion_tokens': out, 'prompt_tokens_details': {'cached_tokens': 0}}}) + '\n\ndata: [DONE]\n\n').encode())
-        except (BrokenPipeError, ConnectionResetError):
+        except ConnectionError:  # each system has its own kind for a reader that hung up
             with LOCK:
                 LOG.append({'at': time.time(), 'cut': True, 'body': {}, 'model': body['model'], 'problem': None})
+
+
+class Server(ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        if not isinstance(sys.exc_info()[1], ConnectionError):
+            super().handle_error(request, client_address)
 
 
 if __name__ == '__main__':
     print(f'Mock model service on {ME}, key: {KEY}')
     try:
-        ThreadingHTTPServer(('127.0.0.1', PORT), Handler).serve_forever()
+        Server(('127.0.0.1', PORT), Handler).serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
