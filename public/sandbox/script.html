@@ -142,10 +142,17 @@
     const start = (source) => new Worker(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })));
     const send = (data) => { worker.terminate(); app.postMessage({ planaria: 'result', ...data }, '*'); };
     if (e.data.check) {
-      // Only asks whether the file parses. Nothing in it runs: a script with a syntax error never starts, and a
-      // correct one stops at the first statement. The line numbers stay those of the file.
-      const worker = start(`throw 0; async function file() { ${plain(String(e.data.code))}\n}`);
-      worker.onerror = (err) => { err.preventDefault(); worker.terminate(); app.postMessage({ planaria: 'result', lines: [], value: /SyntaxError/.test(err.message) ? `${err.lineno}:${err.message.replace(/^.*?SyntaxError:\s*/, '')}` : null }, '*'); };
+      // Only asks whether the file parses. Made into a function, none of it runs, and Firefox and Safari name the line
+      // of the mistake. The mistake of a single bracket shows how many lines they put in front.
+      const text = plain(String(e.data.code));
+      const parse = (body) => { try { return new ((async () => {}).constructor)(body) && null; } catch (err) { return err; } };
+      const lineOf = (err) => err.lineNumber ?? err.line;
+      const say = (value) => app.postMessage({ planaria: 'result', lines: [], value }, '*');
+      const wrong = parse(text);
+      if (!wrong || lineOf(wrong)) { say(wrong && `${lineOf(wrong) - lineOf(parse(')')) + 1}:${wrong.message}`); return; }
+      // Chrome names the line only for a whole script. One with a mistake never starts, and any other stops at once.
+      const worker = start(`throw 0; async function file() { ${text}\n}`);
+      worker.onerror = (err) => { err.preventDefault(); worker.terminate(); say(/SyntaxError/.test(err.message) ? `${err.lineno}:${err.message.replace(/^.*?SyntaxError:\s*/, '')}` : null); };
       return;
     }
     const worker = start(`(${inWorker})(${plain}, ${watched})`);
