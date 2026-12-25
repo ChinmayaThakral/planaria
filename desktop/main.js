@@ -193,7 +193,8 @@ function setMenu() {
     { label: 'View', submenu: [{ role: 'reload' }, line, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, line, { role: 'togglefullscreen' }] },
     { role: 'windowMenu' },
     { role: 'help', submenu: [
-      { label: 'How to Connect Models', click: () => outside(`${SITE}/blob/main/docs/models.md`) },
+      { label: 'Planaria Help', click: () => outside(`${SITE}/wiki`) },
+      { label: 'When Something Does Not Work', click: () => outside(`${SITE}/wiki/Troubleshooting`) },
       { label: 'Look for a Newer Version', click: () => outside(`${SITE}/releases/latest`) },
       { label: 'Report a Problem', click: () => outside(`${SITE}/issues`) },
       ...(MAC ? [] : [line, { role: 'about' }]),
