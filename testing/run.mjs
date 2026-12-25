@@ -3,7 +3,7 @@
 // With PLANARIA_DIST=1 it tests the package that people install instead (npm run package), and with
 // PLANARIA_BROWSER=firefox or webkit it uses the engine of Firefox or Safari.
 // Everything happens on port 8767 with a pretend model, so your own sessions and money are never touched.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
@@ -20,15 +20,17 @@ const packaged = Boolean(process.env.PLANARIA_DIST);
 if (!existsSync(path.join(root, packaged ? 'dist' : '.next', 'BUILD_ID'))) { console.error(`Run "npm run ${packaged ? 'package' : 'build'}" first.`); process.exit(2); }
 const engine = process.env.PLANARIA_BROWSER || 'chromium';
 let launcher;
-for (const base of [import.meta.url, ...(process.env.NODE_PATH || '').split(':').filter(Boolean).map((p) => `${p}/`)]) {
+for (const base of [import.meta.url, ...(process.env.NODE_PATH || '').split(path.delimiter).filter(Boolean).map((p) => `${p}/`)]) {
   try { launcher = createRequire(base)('playwright')[engine]; break; } catch { /* try the next place */ }
 }
 if (!launcher) { console.error(`Playwright is not installed. Run "npm install --no-save playwright && npx playwright install ${engine}", or run the tests by hand as the README explains.`); process.exit(2); }
 
+const WINDOWS = process.platform === 'win32';
 const children = [];
-const start = (cmd, args, env = {}) => { const c = spawn(cmd, args, { cwd: root, env: { ...process.env, ...env }, stdio: ['ignore', 'ignore', 'inherit'], detached: true }); children.push(c); return c; };
-const serve = (env) => (packaged ? start(process.execPath, ['dist/server.js'], { HOSTNAME: '127.0.0.1', PORT: '8767', NODE_ENV: 'production', ...env }) : start('npm', ['run', 'start:test'], env));
-const stop = () => { for (const c of children) { try { process.kill(-c.pid, 'SIGTERM'); } catch { /* already gone */ } } };
+const start = (cmd, args, env = {}) => { const c = spawn(cmd, args, { cwd: root, env: { ...process.env, ...env }, stdio: ['ignore', 'ignore', 'inherit'], detached: !WINDOWS }); children.push(c); return c; };
+const serve = (env) => start(process.execPath, packaged ? ['dist/server.js'] : ['scripts/next.mjs', 'start', '-H', '127.0.0.1', '-p', '8767'], { HOSTNAME: '127.0.0.1', PORT: '8767', NODE_ENV: 'production', ...env });
+const end = (c) => { try { if (WINDOWS) spawnSync('taskkill', ['/PID', String(c.pid), '/T', '/F'], { stdio: 'ignore' }); else process.kill(-c.pid, 'SIGTERM'); } catch { /* already gone */ } };
+const stop = () => children.forEach(end);
 const history = mkdtempSync(path.join(os.tmpdir(), 'planaria-history-')); // stands in for your home folder, where Claude Code keeps its sessions
 process.on('exit', () => { stop(); rmSync(history, { recursive: true, force: true }); });
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(1));
@@ -36,7 +38,7 @@ for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(1));
 const answers = (url) => new Promise((resolve) => { get(url, (res) => { res.destroy(); resolve(true); }).on('error', () => resolve(false)); });
 const up = async (url) => { for (let i = 0; i < 100; i++) { if (await answers(url)) return; await new Promise((r) => { setTimeout(r, 200); }); } throw new Error(`${url} did not start`); };
 
-start('python3', ['-I', path.join(here, 'mock_server.py'), String(MOCK)], { PLANARIA_HISTORY: history });
+start(WINDOWS ? 'python' : 'python3', ['-I', path.join(here, 'mock_server.py'), String(MOCK)], { PLANARIA_HISTORY: history });
 const app = serve({ PLANARIA_TESTING: '1', PLANARIA_HISTORY: history, PLANARIA_HOME: path.join(history, 'home'), PLANARIA_CHATGPT_AUTH: `http://127.0.0.1:${MOCK}/chatgpt`, PLANARIA_CHATGPT_API: `http://127.0.0.1:${MOCK}/plan`, PLANARIA_SEARCH_URL: `http://127.0.0.1:${MOCK}/search`, NEXT_TELEMETRY_DISABLED: '1' });
 await up(`http://127.0.0.1:${MOCK}/log`);
 await up('http://127.0.0.1:8767/');
@@ -73,7 +75,7 @@ process.exit(result?.done && !failed.length && !problems.length ? 0 : 1);
 // The same server once more, started with a secret pass the way the planaria command does it.
 async function withPass() {
   const pass = randomBytes(24).toString('base64url');
-  process.kill(-app.pid, 'SIGTERM');
+  end(app);
   for (let i = 0; i < 300 && await answers('http://127.0.0.1:8767/'); i++) await new Promise((r) => { setTimeout(r, 100); });
   serve({ PLANARIA_PASS: pass, NEXT_TELEMETRY_DISABLED: '1' });
   await up('http://127.0.0.1:8767/');

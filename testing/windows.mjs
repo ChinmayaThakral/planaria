@@ -55,7 +55,7 @@ await test('a command arrives as it was written, with every kind of quote', asyn
   const got = await command(`echo "a \\"b\\" 'c' $((1+2)) ä€漢" ; printf '%s\\n' 'x "y" \\z %PATH%' ; cat <<'END'\n$HOME stays, & | < > ^ ! too\nEND\n# a comment at the end`);
   return same(got.text, 'a "b" \'c\' 3 ä€漢\nx "y" \\z %PATH%\n$HOME stays, & | < > ^ ! too') || same(got.code, 0) || same(got.leftover, false);
 });
-await test('it runs in the project folder, and its own settings stay out of it', async () => { const got = await command('node -p "process.cwd()"; env | grep -ci planaria'); return same(got.text, `${project}\n0`); });
+await test('it runs in the project folder, and its own settings stay out of it', async () => { const got = await command('node -p "process.cwd()"; env | cut -d= -f1 | grep -ci planaria'); return same(got.text, `${project}\n0`); });
 await test('the exit code comes back, and nothing waits for input', async () => { const got = await command('cat; read x; exit 7'); return same(got.code, 7); });
 await test('a program in the project does not stand in for a real one', async () => {
   for (const name of ['git.exe', 'node.exe']) copyFileSync(path.join(process.env.SystemRoot, 'System32', 'whoami.exe'), path.join(project, name));

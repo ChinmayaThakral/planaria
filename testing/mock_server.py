@@ -6,7 +6,7 @@
 It checks a fake key, streams scripted replies, and refuses conversations a real service would refuse.
 It also serves the test runner, a few test pages, a scratch project folder and a log the tests can read.
 """
-import base64, hashlib, http.client, json, os, re, shutil, sys, tempfile, threading, time
+import base64, hashlib, http.client, json, os, re, shutil, subprocess, sys, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -176,23 +176,33 @@ PROJECT = {
 }
 
 
+def put(path, text):
+    with open(path, 'w', encoding='utf8', newline='\n') as f:
+        f.write(text)
+
+
+def link(target, path):
+    try:
+        os.symlink(target, path, target_is_directory=True)
+    except OSError:  # Windows gives this right only to some accounts, but anybody may make a junction
+        subprocess.run(['cmd', '/c', 'mklink', '/J', path, target], check=True, stdout=subprocess.DEVNULL)
+
+
 def scratch():
     base = os.path.realpath(tempfile.mkdtemp(prefix='planaria-test-'))
     SCRATCH.append(base)
     root = os.path.join(base, 'project')
     for path, text in PROJECT.items():
         os.makedirs(os.path.dirname(os.path.join(root, path)), exist_ok=True)
-        with open(os.path.join(root, path), 'w') as f:
-            f.write(text)
+        put(os.path.join(root, path), text)
     os.makedirs(os.path.join(base, 'elsewhere'))
     for p in ('outside.txt', 'elsewhere/outside.txt'):
-        with open(os.path.join(base, p), 'w') as f:
-            f.write('OUTSIDE\n')
-    os.symlink(os.path.join(base, 'elsewhere'), os.path.join(root, 'link-out'))
+        put(os.path.join(base, p), 'OUTSIDE\n')
+    link(os.path.join(base, 'elsewhere'), os.path.join(root, 'link-out'))
     os.makedirs(os.path.join(root, '.git', 'hooks'))
     if os.environ.get('PLANARIA_HISTORY'):
         write_history(os.environ['PLANARIA_HISTORY'], root)
-    return {'base': base, 'root': root, 'agent': f'node "{os.path.join(os.path.dirname(os.path.realpath(__file__)), "mock_agent.mjs")}"'}
+    return {'base': base.replace(os.sep, '/'), 'root': root.replace(os.sep, '/'), 'agent': f'node "{os.path.join(os.path.dirname(os.path.realpath(__file__)), "mock_agent.mjs")}"'}
 
 
 def write_history(home, root):
@@ -217,8 +227,7 @@ def write_history(home, root):
     add('assistant', claude('msg_2', {'type': 'tool_use', 'id': 'toolu_2', 'name': 'Task', 'input': {'prompt': 'DELEGATED-WORK'}}))
     add('user', {'role': 'user', 'content': [{'type': 'tool_result', 'tool_use_id': 'toolu_2', 'content': 'DELEGATED-RESULT'}]})
     add('assistant', claude('msg_3', {'type': 'text', 'text': 'The module adds two numbers.'}))
-    with open(os.path.join(folder, 'aaaaaaaa-1111-4222-8333-bbbbbbbbbbbb.jsonl'), 'w') as f:
-        f.write('\n'.join(json.dumps(x) for x in lines) + '\nnot json\n')
+    put(os.path.join(folder, 'aaaaaaaa-1111-4222-8333-bbbbbbbbbbbb.jsonl'), '\n'.join(json.dumps(x) for x in lines) + '\nnot json\n')
 
 
 def deepseek(messages, tools):
