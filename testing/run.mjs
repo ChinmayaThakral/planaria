@@ -64,7 +64,8 @@ const only = process.argv[2] ? `window.__planariaOnly = new RegExp(${JSON.string
 // Before anything of the app runs: it asks for its models as soon as the page opens, and that must reach the pretend
 // service. The frames in the page are left alone.
 await page.addInitScript({ content: `if (window === window.top) {\n${only}\n${runner}\n}` });
-await page.goto('http://localhost:8767/', { timeout: 90_000 }); // a busy computer takes its time with the first page
+// A busy computer takes its time with the first page. Once in many runs a browser never finishes it, so there is a second try.
+await page.goto('http://localhost:8767/', { timeout: 45_000 }).catch((e) => { console.log(`the first page did not load, once more: ${e.message.split('\n')[0]}`); return page.goto('http://localhost:8767/', { timeout: 60_000 }); });
 const limit = Date.now() + 15 * 60_000;
 let result;
 for (;;) {
