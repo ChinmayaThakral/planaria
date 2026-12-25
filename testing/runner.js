@@ -154,6 +154,18 @@
 
   // ---------- queue, stop, limits and errors ----------
   test('messages typed during work are queued and sent next', async () => { await fresh(); await say('slow'); await until(() => text('assistant-message').length > 20, 'the start'); await say('hello'); has(await until(() => text('queue'), 'the queue'), 'hello', 'queued'); await say('second one'); await click('unqueue'); same(all('unqueue').length, 1, 'after removing one'); await idle(60000); has(text('assistant-message'), 'Hello from the mock', 'the queued message was answered'); });
+  test('a message goes out also when the computer is busy at that moment', async () => {
+    await fresh();
+    for (let i = 0; i < 4; i++) {
+      await type('composer-input', `busy ${i}`);
+      one('send').click();
+      const end = performance.now() + 700;
+      while (performance.now() < end) { /* something heavy holds up the page */ }
+      await wait(30);
+      await idle();
+      same([text('assistant-message').startsWith(`You said: busy ${i}`), one('composer-input').value, all('toast').some((x) => /another window/i.test(x.textContent))].join(), 'true,,false', 'it was answered, and no other window was blamed');
+    }
+  });
   test('stop ends the reply, and queued text comes back to the box', async () => { await say('slow'); await until(() => /word5/.test(text('assistant-message')), 'the start'); await say('for later'); await click('stop'); await idle(); ok(one('stopped-label'), 'marked as stopped'); same(one('composer-input').value, 'for later', 'draft'); await type('composer-input', ''); await wait(300); ok((await log()).some((e) => e.cut), 'the request was cancelled'); });
   test('several sessions work at the same time', async () => {
     await fresh(); await on('mock/coder', 'openrouter'); await say('slow'); await until(() => text('assistant-message').length > 20, 'the first one'); const first = here(); await click('new-session'); await until(() => one('welcome'), 'a second session'); await on('mock/thinker', 'home'); has(await ask('hello'), 'Hello from the mock', 'the second one answers'); all('session-row').find((x) => x.dataset.id === first).querySelector('button').click(); await wait(60); ok(one('stop'), 'the first is still at work'); const n = text('assistant-message').length; await until(() => text('assistant-message').length > n + 40, 'its reply to grow'); await click('stop'); await idle(); await type('composer-input', '');
@@ -704,7 +716,8 @@
       const began = Date.now();
       const r = { name: t.name, pass: true };
       try { if (!only || memory.at <= basics || only.test(t.name)) await t.run(); else r.skipped = true; } catch (e) {
-        Object.assign(r, { pass: false, error: e.message });
+        const toasts = all('toast').map((x) => x.textContent).join(' / ');
+        Object.assign(r, { pass: false, error: toasts ? `${e.message} (the app says: ${toasts})` : e.message });
         // Leave a clean page for the next test.
         for (let i = 0; i < 4 && (one('dialog') || one('stop') || one('approval')); i++) { await press('Escape'); await wait(200); }
         await type('composer-input', '').catch(() => {});
