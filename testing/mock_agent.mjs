@@ -37,7 +37,7 @@ async function work(s, blocks) {
     update({ sessionUpdate: 'tool_call_update', toolCallId, status: 'completed' });
     return true;
   };
-  await log({ session: id, blocks, model: s.model, effort: s.effort, mode: s.mode, cwd });
+  await log({ session: id, blocks: blocks.map((b) => (b.type === 'image' ? { type: 'image', mimeType: b.mimeType, size: b.data.length } : b)), model: s.model, effort: s.effort, mode: s.mode, cwd });
   update({ sessionUpdate: 'usage_update', used: Math.round(s.heard.length / 4), size: 150_000 });
 
   if (blocks.at(-1).text.startsWith('The goal is not reached yet')) speak(blocks.at(-1).text.includes('need a word') ? 'Goal blocked: the agent does not know the word.' : 'Goal reached: the agent looked at it.');
@@ -77,6 +77,13 @@ async function work(s, blocks) {
   } else if (line === 'agent recall') {
     const words = [...s.heard.matchAll(/remember ([A-Z]{4,})/g)].map((m) => m[1]);
     speak(`Words: ${words.length ? [...new Set(words)].join(' ') : 'NONE'}.`);
+  } else if (line.startsWith('agent look up ')) { // in the file with everything that had no room
+    const file = /The log of this work is the file (.+?\.md)\./.exec(blocks.map((b) => b.text || '').join('\n'))?.[1] || '';
+    const call = { toolCallId: `l${next}`, title: `Read ${file}`, kind: 'read', locations: [{ path: file }], rawInput: { file_path: file } };
+    update({ sessionUpdate: 'tool_call', status: 'pending', ...call });
+    const got = file && await ask(call) ? readFileSync(file, 'utf8').split(/\n|\\n/).find((l) => l.toLowerCase().includes(line.slice(14))) : '';
+    update({ sessionUpdate: 'tool_call_update', toolCallId: call.toolCallId, status: 'completed', content: [{ type: 'content', content: { type: 'text', text: String(got).slice(0, 200) } }] });
+    speak(`It says: ${String(got || 'NOTHING').slice(0, 200)}`);
   } else if (line === 'agent limit') throw new Error("You've hit your session limit. It resets at 3pm");
   else if (line === 'agent crash') { console.error('It went wrong deep inside'); process.exit(3); } else if (line === 'agent slow') {
     speak('Working on it');

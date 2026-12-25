@@ -7,7 +7,8 @@ Click the model name under the message box, press Cmd+Shift+M, or type `/model q
 - **You see it before you send.** After a switch, a line under the conversation says what the new model gets: how many messages and steps, how many tokens, and what does not fit.
 - **Everything goes along, word for word**: every message, tool call, result and file, and what the last model was thinking. Nothing is summarised, and nothing tells the model that it is new here.
 - **Coming back is cheap.** Each model gets the same beginning as last time, so a service can reuse what it has already read. An agent such as Claude Code only gets what is new.
-- **If a window is smaller**, the oldest bulky output is left out of what is *sent*. It comes back as soon as you pick a model with more room.
+- **Pictures too**, each at its place, for every model that can look at them. The others read that there was one, and what was said about it.
+- **If a window is smaller**, the model gets as much as fits, word for word: first what you wrote, then the answers and the newest steps, last the bulky output of old ones. Nothing disappears without a word. Where something had no room, it reads which steps stood there, which files they changed and how its task list stands. All of it is in a log, and it can look up every word there, by number or by searching. With a model that has more room, everything is back.
 - **What held passwords or keys stays with the service you allowed it for.** The next hosted model is told that something is missing, and the values are covered wherever they were repeated.
 
 Conversations are kept whole in the large storage of your browser, one record for each message and step. Nothing is shortened to make room, however long a project gets. Settings shows how much they take.

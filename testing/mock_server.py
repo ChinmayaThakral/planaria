@@ -97,7 +97,7 @@ def scripts(name, step, messages, tools):
         'ask me': [call('ask_user', question='Which colour?', options=['Red', 'Blue']), {'text': 'You said: ' + last[:60]}],
         'chapter': [call('mark_chapter', title='Phase two'), {'text': 'New chapter.'}],
         'wrap': [call('wrap_up', summary='Everything works.', changes=['One thing'], next=['hello'])],
-        'look back': [call('look_back', **{'from': 1, 'to': 1}), {'text': 'Looked it up.'}],
+        'look back': [call('look_back', **{'from': 2, 'to': 2}), {'text': 'Looked it up.'}],
         'look back for': [call('look_back', find='second line'), {'text': 'Found it.'}],
         'loop': [call('update_plan', steps=[{'title': f'Step {step}', 'status': 'active'}])] * 500,
         'stuck': [call('list_files', path='')] * 500,
@@ -261,6 +261,10 @@ def write_history(home, root):
     put(os.path.join(folder, 'aaaaaaaa-1111-4222-8333-bbbbbbbbbbbb.jsonl'), '\n'.join(json.dumps(x) for x in lines) + '\nnot json\n')
 
 
+def line_with(words, text):
+    return 'It says: ' + next((line for line in re.split(r'\n|\\n', text) if words.lower() in line.lower()), 'NOTHING')
+
+
 def deepseek(messages, tools):
     """Behaves like the abliterated DeepSeek R1 on Ollama. Its tools have to arrive in the text, and it writes its calls
     the way it learned to, here in all three ways that DeepSeek models have used."""
@@ -271,6 +275,11 @@ def deepseek(messages, tools):
     at, said = next((i, t) for i, t in reversed(asked) if not t.endswith('</tool_result>'))
     step = sum(1 for m in messages[at + 1:] if m['role'] == 'assistant')
     n = (re.findall(r'build part (\d+)', said) or ['0'])[-1]
+    wanted = re.search(r'look up (.+)$', said)
+    if wanted and step == 0:
+        return {'text': '<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>look_back<｜tool▁sep｜>' + json.dumps({'find': wanted.group(1)}) + '<｜tool▁call▁end｜><｜tool▁calls▁end｜>'}
+    if wanted:
+        return {'text': line_with(wanted.group(1), text_of(messages[-1]['content']))}
     if n == '0':
         return {'text': 'I will remember that.'}
     path = f'part-{n}.txt'
@@ -594,6 +603,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.stream(body, {'text': f'The word was {word.group(1) if word else "LOST"}. I see {len(messages)} messages, summary: {"Summary of our conversation" in everything}.'}, native)
         if name.startswith('remember'):
             return self.stream(body, {'text': 'I will remember that.'}, native)
+        if name == 'in words':  # after steps that were told in words, it writes its own down in the same way
+            return self.stream(body, {'text': 'I look first.\n[Called list_files with {"path": ""}]\n[Result of list_files]\nMADE-UP'} if step == 0 else {'text': f'Saw {len(text_of(messages[-1]["content"]))} characters.'}, native)
+        if name.startswith('look up '):
+            return self.stream(body, {'calls': [('look_back', {'find': name[8:]})]} if step == 0 else {'text': line_with(name[8:], text_of(messages[-1]['content']))}, native)
         if name.startswith('describe'):
             parts = messages[at]['content'] if isinstance(messages[at]['content'], list) else []
             return self.stream(body, {'text': f'I see {sum(p.get("type") == "image_url" for p in parts)} image.'}, native)

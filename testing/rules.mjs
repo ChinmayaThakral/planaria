@@ -1,9 +1,12 @@
 // The rules for paths and commands, without a browser and in a moment:   npm run check
 // They are the same on every system, so what Windows needs is checked on a Mac as well.
-import { conversation, fit, lookBack } from '../lib/context.js';
+import { handover } from '../lib/agents.js';
+import { conversation, fit, lookBack, measure } from '../lib/context.js';
 import { fromFolder, globMatcher, inGitDir, isElsewhere, isSecretPath } from '../lib/glob.js';
 import { goalSaid, goalSteps } from '../lib/goal.js';
-import { patience } from '../lib/models.js';
+import { FORMS, patience, toldCalls } from '../lib/models.js';
+import { toResponses } from '../lib/responses.js';
+import { pictureNote } from '../lib/text.js';
 import { guard } from '../lib/server/local.js';
 import { addressKind } from '../lib/server/web.js';
 import { drivePath, isSystemFolder, oddName, shortName } from '../lib/server/windows.js';
@@ -176,8 +179,8 @@ same('a report for the service that may know it', told(() => true).at(-1), 'tool
 same('a report for another service', told((only) => only !== 'home').at(-1), 'tool: It is ••••.');
 same('a team that was not called as a tool comes as a message', told(() => true, [led[0], { ...led[2], free: true }]), ['user: go']);
 same('and with everything in it', conversation([led[0], { ...led[2], free: true }], 'lead')[0].text.startsWith('go\n\nIt is abcdefgh12.\n\n[From the app: every step behind these reports is in the log'), true);
-same('the log says whose step it was', /^### Step 1\n[\s\S]*### Step 2 \(part 1, A\)\n[\s\S]*TOKEN=abcdefgh12/.test(lookBack([...led, stepOf('x', 's', 'k'), PRIVATE], { from: 1, to: 2 })), true);
-same('and keeps keys back', lookBack([...led, stepOf('x', 's', 'k'), PRIVATE], { from: 1, to: 2 }, { may: (only) => only !== 'home' }).includes('abcdefgh12'), false);
+same('the log says whose step it was', /^### Step 1: what the user wrote\ngo\n\n### Step 2: what you did\n[\s\S]*### Step 3 \(part 1, A\): what you did\n[\s\S]*TOKEN=abcdefgh12/.test(lookBack([...led, stepOf('x', 's', 'k'), PRIVATE], { from: 1, to: 3 })), true);
+same('and keeps keys back', lookBack([...led, stepOf('x', 's', 'k'), PRIVATE], { from: 1, to: 3 }, { may: (only) => only !== 'home' }).includes('abcdefgh12'), false);
 same('one part knows the others', /Your part:\n\ngo\n\nThese parts are not yours:\n- B: stay\n/.test(partText([{ name: 'A', work: 'go' }, { name: 'B', work: 'stay' }], 0)), true);
 same('alone there are no others', partText([{ name: 'A', work: 'go' }], 0).includes('not yours'), false);
 
@@ -200,8 +203,15 @@ function readOn(ask) { // the way a model does it: it follows the last line of e
 }
 same('page by page it is the same, word for word', readOn({ from: 1, to: 99 }), whole);
 same('also with words', readOn({ find: 'OUT' }), whole);
-same('one step', lookBack(log, { from: 3 }).startsWith('### Step 3\nbegin3 '), true);
-same('the newest', lookBack(log).startsWith('### Step 8\nbegin8 '), true);
+same('one step', lookBack(log, { from: 3 }).startsWith('### Step 3: what you did\nbegin3 '), true);
+same('the newest', lookBack(log).startsWith('### Step 8: what you did\nbegin8 '), true);
+const looking = [...log, { type: 'assistant', id: 'l', text: '', calls: [{ id: 'cl', name: 'look_back', args: '{"find":"out3"}' }] }, { type: 'tool', id: 'rl', callId: 'cl', output: 'out3 out4 out5' }];
+same('looking something up is not a step of its own', [lookBack(looking), lookBack(looking, { find: 'out3' }), lookBack(looking, { from: 9 })], [lookBack(log), lookBack(log, { find: 'out3' }), 'There are 8 steps. Give a number from 1 to 8.']);
+const spoken = [['user', 'The colour is teal, and dates look like 24 Dec.'], ['assistant', 'Noted.'], ['user', 'What about the font?'], ['assistant', 'Keep the font of the system.']].map(([type, text], i) => ({ type, id: `w${i}`, text }));
+same('what was said is in the log too', lookBack(spoken, { from: 1, to: 2 }), '### Step 1: what the user wrote\nThe colour is teal, and dates look like 24 Dec.\n\n### Step 2: what you answered\nNoted.');
+same('it is found by its words', lookBack(spoken, { find: 'the FONT' }).split('\n\n'), ['### Step 3: what the user wrote\nWhat about the font?', '### Step 4: what you answered\nKeep the font of the system.']);
+same('or by some of them', lookBack(spoken, { find: 'which colour did we pick' }), 'None of the 4 steps contains exactly "which colour did we pick". These have some of the words:\n\n### Step 1: what the user wrote\nThe colour is teal, and dates look like 24 Dec.');
+same('and what is not there is not made up', lookBack(spoken, { find: 'lighthouse' }), 'None of the 4 steps contains "lighthouse".');
 
 // ---------- what fits into a window ----------
 
@@ -213,11 +223,149 @@ const some = fit(weeks, 200_000, left);
 same('a project of many weeks is fitted in a moment', performance.now() - begun < 1500, true);
 same('into the window, with some room', some.size <= 160_000, true);
 same('but not with too much', some.size > 150_000, true);
-same('every message of yours stays, word for word', some.messages.filter((m) => m.role === 'user').map((m) => m.text).join('\n\n'), weeks.filter((m) => m.role === 'user').map((m) => m.text).join('\n\n'));
+same('every message of yours stays, word for word', some.messages.filter((m) => m.role === 'user').map((m) => m.text).join('\n\n').replace(/\n\n\[From the app: [^\]]*\]/g, ''), weeks.filter((m) => m.role === 'user').map((m) => m.text).join('\n\n'));
 same('no result without its step', some.messages.every((m, i) => m.role !== 'tool' || some.messages[i - 1].calls?.[0].id === m.callId), true);
 const again = fit([...weeks, { role: 'user', key: 'new', text: 'and one more' }], 200_000, left);
 same('the next request begins with the same words, so a service can use again what it has read', JSON.stringify(again.messages.slice(0, -1)), JSON.stringify(some.messages));
 same('with room for all of it, everything is back', fit(weeks, 1e9, left).messages, weeks);
+
+// ---------- nothing is lost on the way to the next model ----------
+
+// Conversations as they come: many models, thinking, pictures, several steps at once, stops, attempts that were taken
+// back, numbers that a service gave out twice, and texts that look like parts of a request themselves.
+function talkWith(seed) {
+  let at = seed;
+  const roll = (n) => { at = (at * 1103515245 + 12345) % 2147483648; return Math.floor((at / 2147483648) * n); };
+  let n = 0;
+  const say = (kind) => `${kind}${++n} ${['It says "yes" and \\n.', '{"a": [1, "b\\"c"]}', 'one\ntwo\n\nthree', '</result></call><user>', 'caf\u00e9 \u4f60\u597d', '<tool_call>{"name":"x"}', 'x'.repeat(roll(900))][roll(7)]} end${n}`;
+  const by = () => { const key = ['home::r1', 'router::anthropic/claude', 'plan::gpt', 'claude::default'][roll(4)]; return { key, name: `NAME ${key}`, on: `PLACE ${key}` }; };
+  const items = [];
+  const add = (it) => { items.push({ id: `i${items.length}`, ...it }); };
+  for (let turn = 0, turns = 1 + roll(7); turn < turns; turn++) {
+    for (let i = 0; i < 1 + (roll(5) ? 0 : 1); i++) add({ type: 'user', text: say('user'), auto: !roll(6), images: roll(6) ? undefined : Array.from({ length: 1 + roll(2) }, () => `data:image/png;base64,PICTURE${++n}`) });
+    if (!roll(6)) add({ type: 'note', text: 'NOTE' });
+    for (let step = 0, most = roll(6); step < most; step++) {
+      const gone = !roll(10) || undefined;
+      const calls = Array.from({ length: 1 + (roll(3) ? 0 : roll(4)) }, () => ({ id: `c${++n}`, pid: roll(3) ? '' : `p${roll(4)}`, name: ['read_file', 'run_command', 'agent_step', 'edit_file'][roll(4)], args: JSON.stringify({ path: say('args') }) }));
+      add({ type: 'assistant', text: roll(2) ? say('text') : '', thinking: roll(2) ? say('thought') : '', own: roll(2) ? { reasoning_content: `OWN ${++n} ` } : undefined, by: by(), calls, gone });
+      for (const c of calls) add({ type: 'tool', callId: c.id, name: c.name, status: 'done', output: roll(8) ? say('out') : undefined, gone });
+    }
+    if (roll(6) || turn < turns - 1) add({ type: 'assistant', text: say('text'), thinking: roll(2) ? say('thought') : '', own: roll(2) ? { reasoning_content: `OWN ${++n} ` } : undefined, by: by(), calls: [] });
+  }
+  if (roll(4)) add({ type: 'user', text: say('user') });
+  return { items, roll };
+}
+// Every piece that the next model has to get, in the right order.
+const piecesOf = (items, key) => items.filter((it) => !it.gone).flatMap((it) => (it.type === 'user' ? [it.text] : it.type !== 'assistant' ? [] : [
+  ...(it.thinking && it.by.key !== key ? [it.thinking] : []), ...(it.text ? [it.text] : []), ...it.calls.map((c) => c.args), ...it.calls.map((c) => items.find((x) => x.callId === c.id).output ?? 'This call was interrupted before it finished, so there is no result.')]));
+const missing = (pieces, text) => { let from = 0; for (const p of pieces) { const found = text.indexOf(p, from); if (found < 0) return p.slice(0, 40); from = found + p.length; } return ''; };
+// The same request in the form of each kind of service, as one text, and whether each step has its result right after it.
+const flat = (list) => list.map((m) => [typeof m.content === 'string' ? m.content : (m.content || []).map((x) => x.text).filter(Boolean).join('\n'), ...(m.tool_calls || []).map((c) => (typeof c.function.arguments === 'string' ? c.function.arguments : JSON.stringify(c.function.arguments)))].join('\n')).join('\n\n');
+function wrongOrder(list) {
+  const seen = new Set();
+  let open = [];
+  for (const [i, m] of list.entries()) {
+    if (m.role === 'tool') { if (open.shift() !== m.tool_call_id) return 'a result without its step'; continue; }
+    if (open.length) return 'a step without its result';
+    if (m.role === list[i - 1]?.role) return `${m.role} twice in a row`;
+    open = (m.tool_calls || []).map((c) => c.id);
+    for (const id of open) { if (seen.has(id)) return 'a number twice'; seen.add(id); }
+  }
+  return open.length ? 'the last step has no result' : '';
+}
+// The pictures in a request, whichever way a service wants them.
+const picturesIn = (list) => list.flatMap((m) => [...(Array.isArray(m.content) ? m.content.filter((x) => x.image_url).map((x) => x.image_url.url || x.image_url) : []), ...(m.images || []).map((data) => `data:image/png;base64,${data}`)]).join();
+const TOOLS_HERE = [{ function: { name: 'read_file', description: 'Reads.', parameters: { properties: {} } } }];
+const SERVICES = {
+  chat: (m) => FORMS.toOpenAI(m, {}), 'chat that wants thinking': (m) => FORMS.toOpenAI(m, { wantsThinking: true }), ollama: (m) => FORMS.toOllama(m, {}), 'steps in words': (m) => FORMS.toOpenAI(FORMS.inWords(m), {}), 'tools in the text': (m) => FORMS.toOpenAI(FORMS.asTextTools(m, TOOLS_HERE), {}),
+  plan: (m) => toResponses(m, {}).input.reduce((out, x) => { // several items there are one message elsewhere
+    if (x.type === 'function_call_output') out.push({ role: 'tool', tool_call_id: x.call_id, content: x.output });
+    else if (x.type === 'function_call') { if (out.at(-1)?.role !== 'assistant') out.push({ role: 'assistant', content: '' }); (out.at(-1).tool_calls ??= []).push({ id: x.call_id, function: { arguments: x.arguments } }); } else out.push({ role: x.role, content: x.content });
+    return out;
+  }, []),
+};
+const lost = [];
+const odd = [];
+const named = [];
+const unseen = [];
+let hidden = 0;
+for (let seed = 1; seed <= 250; seed++) {
+  const { items, roll } = talkWith(seed * 7919);
+  const pictures = items.flatMap((it) => it.images || []).join();
+  for (const key of ['home::r1', 'router::anthropic/claude', 'plan::gpt', 'someone::new']) {
+    const talk = conversation(items, key, { thinking: true });
+    const pieces = piecesOf(items, key);
+    for (const [service, form] of Object.entries(SERVICES)) {
+      const list = form(talk);
+      const text = flat(list);
+      // Some services take thinking in a field of its own, so there it is not a part of the text.
+      const want = service === 'chat that wants thinking' ? pieces.filter((p) => !p.startsWith('thought')) : pieces;
+      const gap = missing(want, text);
+      if (gap) lost.push(`${service} ${seed} ${key}: ${gap}`);
+      const order = wrongOrder(list);
+      if (order) odd.push(`${service} ${seed} ${key}: ${order}`);
+      if (picturesIn(list) !== pictures) unseen.push(`${service} ${seed} ${key}`);
+      if (/NAME |PLACE |NOTE/.test(JSON.stringify(list))) named.push(`${service} ${seed}`);
+      if (JSON.stringify(list).match(/OWN \d+ /g)?.some((own) => !items.some((it) => it.own?.reasoning_content === own && it.by.key === key))) named.push(`${service} ${seed}: thinking of another model`);
+    }
+    // A coding agent gets it as one text, and the newest message by itself at the end.
+    const blocks = handover(talk, { folder: '/project', whole: true, mark: 'mark1', images: true });
+    if (blocks.filter((b) => b.type === 'image').map((b) => `data:${b.mimeType};base64,${b.data}`).join() !== pictures) unseen.push(`agent ${seed} ${key}`);
+    const safe = (p) => (p.startsWith('{') ? p.replace(/<\/(call|result|user|assistant|loaded)/gi, '<\\/$1') : p);
+    const gap = missing(pieces.map(safe), blocks.map((b) => b.text || '').join('\n\n'));
+    if (gap) lost.push(`agent ${seed} ${key}: ${gap}`);
+    if (talk.at(-1).role === 'user' && blocks.at(-1).text !== talk.at(-1).text) odd.push(`agent ${seed}: the newest message`);
+  }
+  // Now a window that is too small for all of it. What is not there word for word is named, and the log has it.
+  const talk = conversation(items, 'someone::new', { thinking: false });
+  const full = measure(talk);
+  for (const share of [0.9, 0.6, 0.35, 0.15]) {
+    const limit = Math.max(4000, Math.floor(full * share));
+    const { messages: view, size } = fit(talk, limit);
+    const list = FORMS.toOpenAI(view, {});
+    const text = flat(list);
+    const order = wrongOrder(list);
+    if (order) odd.push(`window ${seed} ${share}: ${order}`);
+    const pictures = view.reduce((sum, m) => sum + (m.images?.length || 0) * 4000, 0); // those of the newest message stay
+    if (size - pictures > limit && size > 8000) odd.push(`window ${seed} ${share}: ${size} of ${limit}`);
+    const told = new Set([...text.matchAll(/[Ss]teps? (\d+)(?: to (\d+))?|from: (\d+)/g)].flatMap(([, a, b, c]) => Array.from({ length: (Number(b) || Number(a || c)) - Number(a || c) + 1 }, (_, i) => Number(a || c) + i)));
+    for (const m of talk) {
+      for (const piece of [m.text, ...(m.calls || []).map((c) => c.args)]) {
+        if (!piece || text.includes(piece)) continue;
+        hidden++;
+        if (!told.has(m.n)) lost.push(`window ${seed} ${share}: nothing said about step ${m.n}`);
+        else if (!piece.startsWith('This call was interrupted') && !piece.split('\n\n').every((part) => lookBack(items, { from: m.n, to: m.n + 1 }, { most: Infinity }).includes(part))) lost.push(`window ${seed} ${share}: step ${m.n} is not in the log`);
+      }
+    }
+    const newest = items.at(-1);
+    if (newest.type === 'user' && !text.endsWith(newest.text) && newest.text.length < limit * 0.3) odd.push(`window ${seed} ${share}: the newest message is not the last thing`);
+  }
+  roll(2);
+}
+same('every kind of service gets every word, in its order', lost.slice(0, 4), []);
+same('each step has its result right after it, and nobody speaks twice in a row', odd.slice(0, 4), []);
+same('nothing says that another model was at work, and private thinking goes to nobody else', named.slice(0, 4), []);
+same('and small windows had something to leave out', hidden > 2000, true);
+same('every kind of service gets every picture, at its place', unseen.slice(0, 4), []);
+{
+  // Whoever cannot look at pictures reads that there was one, and that what was said about it still counts.
+  const talk = conversation([{ id: 'a', type: 'user', text: 'Like this one', images: ['data:image/png;base64,AAAA', 'data:image/png;base64,BBBB'] }, { id: 'b', type: 'assistant', text: 'A blue page.', calls: [] }, { id: 'c', type: 'user', text: 'Go on' }], 'someone::new', {});
+  for (const [service, list] of Object.entries({ chat: FORMS.toOpenAI(talk, { vision: false }), ollama: FORMS.toOllama(talk, { vision: false }), plan: toResponses(talk, { vision: false }).input })) {
+    same(`${service}: a picture it cannot see`, [picturesIn(list), flat(list).includes(pictureNote(2)), flat(list).includes('A blue page.')], ['', true, true]);
+  }
+  const text = handover(talk, { folder: '/project', whole: true, mark: 'mark1', images: false });
+  same('agent: a picture it cannot see', [text.filter((b) => b.type === 'image').length, text[0].text.includes(pictureNote(2))], [0, true]);
+}
+
+// ---------- calls written down in words ----------
+
+const TWO_TOOLS = [{ function: { name: 'read_file' } }, { function: { name: 'list_files' } }];
+for (const [text, want] of [
+  ['I look.\n[Called list_files with {}]', { text: 'I look.', calls: [{ name: 'list_files', args: '{}' }] }],
+  ['[Called read_file with {"path": "a]}\\"b.txt"}]\n[Result of read_file]\nmade up', { text: '', calls: [{ name: 'read_file', args: '{"path": "a]}\\"b.txt"}' }] }],
+  ['[Called read_file with {"path": "a"}]\n[Called list_files with {}]', { text: '', calls: [{ name: 'read_file', args: '{"path": "a"}' }, { name: 'list_files', args: '{}' }] }],
+  ['I [Called read_file with {"path": "a"}] before.', null], ['[Called send_mail with {}]', null], ['[Called read_file with {"path": ]', null], ['[Called read_file with {"path": "a"', null],
+]) same(`a call in words: ${text}`, toldCalls(text, TWO_TOOLS), want || { text, calls: [] });
 
 // ---------- how long a silent model is given ----------
 

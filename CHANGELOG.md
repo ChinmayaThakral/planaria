@@ -20,6 +20,9 @@ sessions along.
   step, and the new one goes on from there.
 - **A lost connection does not end the work.** A reply that breaks off is asked for again, also after the
   computer slept, and nothing of the half one stays or is handed on.
+- **Small windows with nothing missing without a word.** Where something had no room, the model reads which
+  steps stood there, that they are done and which files they changed, and it can look up every word of
+  them in a log. A coding agent gets that log as a file. Before, old steps simply were not there.
 - **Safe in several windows.** One conversation can be open in two tabs, or in the app and a browser. One
   works, the others look on, and each finds what was said in the other one.
 - Commands written for PowerShell or cmd are looked at for risks as well, on every system.
@@ -28,6 +31,9 @@ Fixed:
 
 - With "Results first", a coding agent was told that every step is in a log, but the log held only the first
   one. It holds all of them now, and long ones can be read to the last character.
+- A coding agent that took over never saw the pictures from before. It gets them now, each at its place.
+- When the browser had no room left, what was new was lost with the page. It goes to the copy on disk now.
+- A model that writes its next step down in words, because it got the earlier ones that way, is understood.
 - A reply that was cut off without an error message counted as finished.
 - The first start shows what is on your computer already, such as Ollama or Claude Code, and one click connects it.
 - Menus work with the arrow keys, and a screen reader hears when something waits for you and when an answer is there.

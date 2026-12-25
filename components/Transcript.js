@@ -82,7 +82,7 @@ function GoesOn({ s }) {
   if (!x) return null;
   const all = `${count(x.said, 'message')} and ${count(x.steps, 'step')}`;
   const what = x.results ? `what was said and what came out of ${count(x.steps, 'step')}, and it can look up every one of them`
-    : x.left ? `as much as its window of ${k(x.window)} tokens holds. ${k(x.left)} tokens of older output stay out for now and come back with a model that has more room`
+    : x.left ? `as much as its window of ${k(x.window)} tokens holds, word for word. The other ${k(x.left)} tokens wait in the log: it reads what stood there and can look up every word`
       : `${x.short ? 'the summary and ' : 'everything, '}${x.short ? all : `word for word: ${all}`}, ${k(x.tokens)} tokens`;
   return <p className="goes-on" data-testid="goes-on" role="status"><Icon name="chip" size={14} /><span><b>{x.name}</b> goes on from here with {what}.{x.kept > 0 && ` ${count(x.kept, 'result')} with keys in ${x.kept === 1 ? 'it stays' : 'them stay'} with the service that read ${x.kept === 1 ? 'it' : 'them'}.`}{x.team && " The team's work comes as reports, and every step behind them can be looked up."}{s.goal && ' It works on until the goal is reached.'}</span></p>;
 }

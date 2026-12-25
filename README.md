@@ -80,7 +80,7 @@ swapped.
 |---|---|
 | A new chat, or a summary written by a model | The same conversation, word for word: every message, step, result and file |
 | You hope that it understood | A line says what it gets before you send anything: *78 messages and 103 steps, 88k tokens* |
-| The window is full, so the past is compacted and gone | What does not fit waits outside, and is back with the next model that has more room |
+| The window is full, so the past is compacted and gone | What does not fit waits in a log. The model knows what stood there and can look up every word |
 | Claude Code here, Codex there, Ollama somewhere else | All of them take turns in one conversation, each on its own plan or machine |
 | The strong model wades through the attempts of the weak one | Your choice: every step, results first, or a clean start from your request |
 | The cheap model goes in circles until you notice | Being stuck is counted, and a stronger model steps in |
@@ -337,9 +337,11 @@ shows that before you send.
 <details>
 <summary><b>What happens when the small model's window is too small for all this?</b></summary>
 <br>
-The oldest bulky output is left out of what is sent, and the line under the conversation says how
-much. Your messages stay. Nothing is deleted or rewritten, so a model with more room gets all of it
-back.
+It gets as much as fits, word for word: first what you wrote, then the answers and the newest steps.
+Where something had no room, it reads which steps stood there, that they are done, and which files
+they changed. All of it is in a log, and it can look up every word there. The line under the
+conversation says how much that is. Nothing is deleted or rewritten, so a model with more room gets
+everything again.
 </details>
 
 <details>
