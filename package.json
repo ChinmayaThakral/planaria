@@ -50,7 +50,7 @@
     "start:test": "node scripts/next.mjs start -H 127.0.0.1 -p 8767",
     "test": "node testing/run.mjs",
     "package": "node scripts/package.mjs",
-    "check": "node scripts/check-conventions.mjs",
+    "check": "node scripts/check-conventions.mjs && node testing/rules.mjs",
     "assets": "node scripts/make-brand-assets.mjs"
   },
   "devDependencies": {

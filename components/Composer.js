@@ -106,7 +106,7 @@ function FolderPill({ s }) {
       {s.folder && <Choice on name={s.folder.split('/').pop()} about={r.folderError || s.folder} onClick={() => core.ui({ menu: null })} />}
       {recent.map((f) => <Choice key={f} name={f.split('/').pop()} about={f} onClick={() => go(f)} />)}
       <hr />
-      <button className="choice" data-testid="open-folder" onClick={() => core.openDialog('folder', { id: s.id })}><span className="choice-tick"><Icon name="folder" size={14} /></span><span className="choice-name">Open a folder…</span></button>
+      <button className="choice" data-testid="open-folder" onClick={() => core.chooseFolder(s)}><span className="choice-tick"><Icon name="folder" size={14} /></span><span className="choice-name">Open a folder…</span></button>
       {s.folder && <button className="choice" data-testid="open-claude" onClick={() => core.openDialog('claude', { folder: s.folder })}><span className="choice-tick"><Icon name="terminal" size={14} /></span><span><span className="choice-name">Continue a session from another agent…</span><span className="choice-about">Claude Code, Codex and others, with everything in it</span></span></button>}
       {terminal && <button className="choice" data-testid="to-terminal" onClick={() => { navigator.clipboard?.writeText(terminal).then(() => core.toast('Copied. Paste it in your terminal to go on there.'), () => core.toast(terminal)); core.ui({ menu: null }); }}><span className="choice-tick"><Icon name="copy" size={14} /></span><span><span className="choice-name">Go on in the terminal</span><span className="choice-about">Copies the command for {core.provider(s.model.provider).name}</span></span></button>}
     </Pill>

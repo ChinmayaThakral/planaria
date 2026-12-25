@@ -40,7 +40,7 @@ export default function Planaria() {
       {ui.sidebar && <><Sidebar /><button className="scrim" aria-label="Close sidebar" onClick={() => core.ui({ sidebar: false })} /></>}
       <main className={core.lengthOf(s) ? 'main' : 'main fresh'}>
         <Header s={s} />
-        {ui.locked && <p className="locked" role="alert" data-testid="locked">This browser cannot use files and commands yet. Run <code>planaria</code> in your terminal once, and it opens the app with access.</p>}
+        {ui.locked && <p className="locked" role="alert" data-testid="locked">{core.desktop ? 'This window cannot use files and commands. Close Planaria and open it again.' : <>This browser cannot use files and commands yet. Run <code>planaria</code> in your terminal once, and it opens the app with access.</>}</p>}
         {s.asleep ? <p className="opening" role="status">Opening…</p> : <>{s.items.length ? <Transcript key={s.id} s={s} /> : <Welcome s={s} />}<Composer s={s} /></>}
       </main>
       {ui.pane && <SidePane s={s} />}
