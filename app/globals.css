@@ -134,12 +134,13 @@ h1, h2, h3, h4 { font-weight: 600; line-height: 1.3; }
 .main.fresh { justify-content: center; }
 .main.fresh .header { position: absolute; top: 0; left: 0; right: 0; }
 .app.with-sidebar .main.fresh { position: relative; }
-.main.fresh { position: relative; }
-.welcome { display: grid; justify-items: center; gap: 14px; padding: 0 20px 26px; text-align: center; }
+.main.fresh { position: relative; padding-top: 46px; }
+.welcome { display: grid; justify-items: center; gap: 14px; min-height: 0; padding: 4px 20px 26px; overflow-y: auto; text-align: center; }
 .welcome h2 { font: 500 34px/1.2 var(--serif); letter-spacing: -.015em; text-wrap: balance; }
 .main.fresh .composer-wrap { padding-bottom: 14vh; }
 .notice { max-width: 480px; padding: 14px 18px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--box); }
 .notice .buttons { justify-content: center; margin-top: 10px; }
+.notice .machine { text-align: left; border-top: 1px solid var(--line); } .notice p + .machine { margin-top: 12px; }
 .notice.small { padding: 8px 12px; font-size: 13px; border-radius: 9px; max-width: none; }
 
 /* ---------- transcript ---------- */

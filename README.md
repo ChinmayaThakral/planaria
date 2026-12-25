@@ -163,7 +163,9 @@ Install Planaria from github.com/ChinmayaThakral/planaria and open this folder w
 
 ### Connect your models
 
-Press `Cmd+,` (`Ctrl+,` on Windows and Linux) and connect what you have:
+The first time, the app shows what it finds on your computer: Ollama, LM Studio, and coding agents such as
+Claude Code or Codex. One click, and you can start. For everything else press `Cmd+,` (`Ctrl+,` on
+Windows and Linux) and connect what you have:
 
 | You have | What to do |
 |---|---|

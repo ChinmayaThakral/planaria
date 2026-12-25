@@ -29,6 +29,7 @@ Fixed:
 - With "Results first", a coding agent was told that every step is in a log, but the log held only the first
   one. It holds all of them now, and long ones can be read to the last character.
 - A reply that was cut off without an error message counted as finished.
+- The first start shows what is on your computer already, such as Ollama or Claude Code, and one click connects it.
 - Conversations with thousands of messages were slow to open, and with a small model each request could take seconds or
   longer to put together. Both take a moment now, and the page draws the latest messages first.
 - When the disk was full, saving a file destroyed what was in it. The old text stays now.

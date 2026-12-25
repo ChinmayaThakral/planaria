@@ -45,7 +45,7 @@ const answers = (url) => new Promise((resolve) => { get(url, (res) => { res.dest
 const up = async (url) => { for (let i = 0; i < 100; i++) { if (await answers(url)) return; await new Promise((r) => { setTimeout(r, 200); }); } throw new Error(`${url} did not start`); };
 
 start(WINDOWS ? 'python' : 'python3', ['-I', path.join(here, 'mock_server.py'), String(MOCK)], { PLANARIA_HISTORY: history, TMPDIR: history, TEMP: history, TMP: history });
-const TESTING = { PLANARIA_TESTING: '1', PLANARIA_HISTORY: history, PLANARIA_HOME: path.join(history, 'home'), PLANARIA_CHATGPT_AUTH: `http://127.0.0.1:${MOCK}/chatgpt`, PLANARIA_CHATGPT_API: `http://127.0.0.1:${MOCK}/plan`, PLANARIA_SEARCH_URL: `http://127.0.0.1:${MOCK}/search`, NEXT_TELEMETRY_DISABLED: '1' };
+const TESTING = { PLANARIA_TESTING: '1', PLANARIA_HISTORY: history, PLANARIA_HOME: path.join(history, 'home'), PLANARIA_CHATGPT_AUTH: `http://127.0.0.1:${MOCK}/chatgpt`, PLANARIA_CHATGPT_API: `http://127.0.0.1:${MOCK}/plan`, PLANARIA_SEARCH_URL: `http://127.0.0.1:${MOCK}/search`, OLLAMA_HOST: `127.0.0.1:${MOCK}`, NEXT_TELEMETRY_DISABLED: '1' };
 const app = serve(TESTING);
 await up(`http://127.0.0.1:${MOCK}/log`);
 await up('http://127.0.0.1:8767/');

@@ -373,6 +373,8 @@ class Handler(BaseHTTPRequestHandler):
         elif path == '/plan/models':
             if self.on_plan():
                 self.give({'models': [{'slug': 'gpt-mock', 'display_name': 'Mock GPT', 'visibility': 'list', 'context_window': 200000, 'input_modalities': ['text', 'image']}, {'slug': 'gpt-hidden', 'display_name': 'Hidden', 'visibility': 'hide'}]})
+        elif path == '/api/version':
+            self.give({'version': '0.0.0-pretend'} if STATE.get('open') else {'error': 'not here'})
         elif path == '/api/tags':
             self.give({'models': [{'name': 'mock-local:7b', 'model': 'mock-local:7b', 'size': 4_100_000_000, 'details': {'parameter_size': '7B'}}]})
         elif path == '/api/ps':

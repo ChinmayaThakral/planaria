@@ -15,12 +15,15 @@
   const realTimeout = window.setTimeout;
   window.setTimeout = (run, ms, ...more) => realTimeout(run, hurry && ms >= 1000 ? 20 : ms, ...more);
   let slow = null; // lets a test keep requests back: which ones, and until when
+  let instead = null; // lets a test answer a request itself
   const realFetch = window.fetch;
   window.fetch = (input, init) => {
     let url = String(input?.url || input);
     url = url.replace('https://openrouter.ai/api/v1', `${MOCK}/v1`).replace('https://api.venice.ai/api/v1', `${MOCK}/venice`);
     const { hostname, origin } = new URL(url, location.href);
     if (origin !== location.origin && hostname !== '127.0.0.1') { outside.push(url); return Promise.reject(new TypeError('Blocked by the tests')); }
+    const own = instead?.(String(init?.body));
+    if (own) return Promise.resolve(new Response(JSON.stringify(own), { status: own.error ? 400 : 200, headers: { 'Content-Type': 'application/json' } }));
     if (slow?.which(String(init?.body))) { slow.seen++; return slow.until.then(() => realFetch(url, init)); }
     return realFetch(url, init);
   };
@@ -599,6 +602,14 @@
   test('resetting deletes everything, also what is being saved at that moment', async () => {
     const late = keepBack((body) => /"what":"save"/.test(body)); await fresh(); await model('mock/coder', 'openrouter'); await ask('hello'); await until(() => late.seen(), 'a copy on its way', 20000);
     await click('open-settings'); await click('reset'); await click('confirm-yes'); await wait(300); late.release(); await until(() => one('no-key-notice'), 'a fresh start'); await wait(600); hasNot(JSON.stringify(localStorage), KEY, 'key'); same(localStorage.getItem('planaria:bench'), null, 'bench results'); same((await stored('items')).length, 0, 'messages'); same((await (await local({ op: 'copies', what: 'list' })).json()).list.length, 0, 'copies'); same(all('session-row').length, 1, 'sessions');
+  });
+  test('what is on this computer already is one click away', async () => {
+    const claude = { id: 'claude', name: 'Claude Code', plan: 'your Claude plan', program: 'claude', found: true, needs: 'its-connector 1.0.0' }; const near = (id) => all('near').find((x) => x.dataset.kind === id); const use = async (id) => { (await until(() => near(id), id)).querySelector('button').click(); };
+    const agent = (answer) => { instead = (body) => (!/"op":"agent"/.test(body) ? null : /"what":"list"/.test(body) ? { agents: [claude, { ...claude, id: 'grok', name: 'Grok', found: false }] } : answer); }; // the real ones on this computer are never started
+    agent({ error: 'Claude Code is not signed in yet.' }); await wait(1200); dispatchEvent(new Event('focus')); const row = await until(() => near('claude')?.querySelector('[title*="its-connector 1.0.0"]') && near('claude'), 'an installed agent, and what it downloads'); has(row.textContent, 'Uses your Claude plan, and downloads its connector once', 'what it uses'); ok(!near('grok'), 'only what is installed'); ok(!near('ollama'), 'no Ollama while none answers');
+    await use('claude'); has(await until(() => text('near-error'), 'the reason'), 'not signed in yet', 'said there'); ok(one('no-key-notice'), 'the card stays'); await post('/set', { open: true }); dispatchEvent(new Event('focus')); has((await until(() => near('ollama'), 'Ollama, started meanwhile')).textContent, 'nothing leaves this computer', 'and what that means');
+    await use('ollama'); await until(() => one('menu-model') && all('model-option').length, 'its models to choose from'); ok(!one('no-key-notice'), 'the card is gone'); await press('Escape'); await click('open-settings'); has(text('machine'), '127.0.0.1:', 'added as a machine'); await click('machine-remove'); await press('Escape'); await post('/set', { open: false });
+    agent({ name: 'Claude Code', models: [{ id: 'default', name: 'Default' }, { id: 'opus', name: 'Opus' }], images: true }); await use('claude'); await until(() => /Claude Code/.test(text('pill-model')), 'it is picked'); ok(!one('no-key-notice'), 'ready'); await click('open-settings'); await click('agent-remove'); await press('Escape'); instead = null;
   });
   test('nothing tried to leave this computer, and the page had no errors', async () => { same(outside.length, 0, `outside calls: ${outside.join(', ')}`); same(errors.length, 0, errors.join('; ')); });
 

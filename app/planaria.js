@@ -74,13 +74,31 @@ function Header({ s }) {
   );
 }
 
+// The first start. What can do the work is often on this computer already, and then it is one click.
+function Start() {
+  const { near, agents, account } = core.state;
+  useEffect(() => { core.lookNearby(); addEventListener('focus', core.lookNearby); return () => removeEventListener('focus', core.lookNearby); }, []); // you may come back from installing something
+  const found = [
+    ...near.map((m) => ({ id: m.kind, name: core.KINDS[m.kind].label, about: 'Runs here, so nothing leaves this computer', use: () => core.startWithServer(m) })),
+    ...(agents.known || []).filter((a) => a.found).map((a) => ({ id: a.id, name: a.name, about: `Uses ${a.plan || 'what you set up there'}${a.needs ? ', and downloads its connector once' : ''}`, needs: a.needs, use: () => core.startWithAgent(a) })),
+  ];
+  return (
+    <div className="notice" data-testid="no-key-notice">
+      <p>{found.length ? 'Choose what does the work first. You can change it at any moment, also in the middle of a conversation.' : 'To start, connect a plan you have, a key for a model service, or a machine of your own.'}</p>
+      {found.map((f) => <div key={f.id} className="machine" data-testid="near" data-kind={f.id}><span className="machine-name">{f.name}<span className="quiet" title={f.needs && `Open source, from npm: ${f.needs}`}>{f.about}</span></span><button className="button small" disabled={Boolean(agents.busy)} onClick={f.use} aria-label={`Use ${f.name}`} data-testid="near-use">{agents.busy === f.id ? (f.needs ? 'Setting up…' : 'Starting…') : 'Use it'}</button></div>)}
+      {agents.error && !agents.busy && <p className="bad" data-testid="near-error">{agents.error}</p>}
+      <div className="buttons"><button className={found.length ? 'button' : 'button primary'} data-testid="notice-open-settings" onClick={() => core.openDialog('settings')}>Open settings</button><button className="button" disabled={account.pending} data-testid="notice-chatgpt" onClick={() => core.signInChatgpt()}>{account.pending ? 'Waiting for you in the other tab…' : 'Sign in with ChatGPT'}</button><button className="button" onClick={() => core.openDialog('machine')}>Add a machine</button></div>
+    </div>
+  );
+}
+
 function Welcome({ s }) {
   const ready = core.state.providers.some((p) => core.hasKey(p));
   return (
     <div className="welcome" data-testid="welcome">
       <Mark size={34} />
       <h2>{s.folder ? `What should happen in ${s.folder.split('/').pop()}?` : 'What are we building?'}</h2>
-      {!ready && <div className="notice" data-testid="no-key-notice"><p>To start, add a machine of your own or a key for a model service.</p><div className="buttons"><button className="button primary" data-testid="notice-open-settings" onClick={() => core.openDialog('settings')}>Open settings</button><button className="button" onClick={() => core.openDialog('machine')}>Add a machine</button></div></div>}
+      {!ready && <Start />}
     </div>
   );
 }

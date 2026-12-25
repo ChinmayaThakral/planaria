@@ -1,6 +1,8 @@
 # Connecting your models
 
-Open **Settings** (Cmd+, or Ctrl+,). Type keys there and nowhere else.
+The first time, the app looks at what is on your computer already: Ollama, LM Studio, and coding agents such as
+Claude Code or Codex. One click connects it. Everything else is in **Settings** (Cmd+, or Ctrl+,). Type keys there and
+nowhere else.
 
 | Where the model runs | What to do |
 |---|---|
