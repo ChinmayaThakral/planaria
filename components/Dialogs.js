@@ -215,10 +215,14 @@ function Folder({ s }) {
   const [typed, setTyped] = useState('');
   const [error, setError] = useState('');
   const [making, setMaking] = useState(null);
+  const [going, setGoing] = useState(false); // until it is there, a new folder would land in the wrong place
   const last = useRef(0); // a slow answer must not replace a newer one, or what was typed meanwhile
   const go = async (path, was = path) => {
     const n = ++last.current;
-    try { const got = await core.local('browse', { path }); if (n !== last.current) return; setAt(got); setTyped((now) => (now === was ? got.path : now)); setError(''); setMaking(null); } catch (e) { if (n === last.current) setError(e.message); }
+    setGoing(true);
+    setMaking(null);
+    try { const got = await core.local('browse', { path }); if (n !== last.current) return; setAt(got); setTyped((now) => (now === was ? got.path : now)); setError(''); } catch (e) { if (n === last.current) setError(e.message); }
+    if (n === last.current) setGoing(false);
   };
   useEffect(() => { go(s.folder || core.state.settings.folders[0]?.replace(/\/[^/]+$/, '') || '', ''); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const target = typed.trim() || at?.path; // what is in the box counts, also when Go was not pressed
@@ -231,7 +235,7 @@ function Folder({ s }) {
       {error && <p className="bad" data-testid="folder-error">{error}</p>}
       {at?.why && <p className="hint" data-testid="folder-why">{at.why}</p>}
       {making !== null && <form className="own-answer" onSubmit={make}><input autoFocus value={making} onChange={(e) => setMaking(e.target.value)} placeholder="Name of the new folder" data-testid="folder-new-name" /><button className="button" data-testid="folder-create">Create</button></form>}
-      <div className="buttons end">{making === null && <button className="button" onClick={() => setMaking('')} data-testid="folder-new">New folder</button>}<span className="grow" /><button className="button" onClick={core.closeDialog}>Cancel</button><button className="button primary" disabled={!target || (target === at?.path && Boolean(at.why))} onClick={open} data-testid="folder-open">Open this folder</button></div>
+      <div className="buttons end">{making === null && <button className="button" onClick={() => setMaking('')} disabled={going || !at} data-testid="folder-new">New folder</button>}<span className="grow" /><button className="button" onClick={core.closeDialog}>Cancel</button><button className="button primary" disabled={!target || (target === at?.path && Boolean(at.why))} onClick={open} data-testid="folder-open">Open this folder</button></div>
       <p className="quiet">The model can read and change files in this folder, and run commands you approve. What it reads is sent to the model you picked.</p>
     </Dialog>
   );

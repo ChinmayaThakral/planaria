@@ -11,12 +11,14 @@
 
   // ---------- nothing may leave this computer during a test ----------
   const outside = [];
+  let slow = null; // lets a test keep requests back: which ones, and until when
   const realFetch = window.fetch;
   window.fetch = (input, init) => {
     let url = String(input?.url || input);
     url = url.replace('https://openrouter.ai/api/v1', `${MOCK}/v1`).replace('https://api.venice.ai/api/v1', `${MOCK}/venice`);
     const { hostname, origin } = new URL(url, location.href);
     if (origin !== location.origin && hostname !== '127.0.0.1') { outside.push(url); return Promise.reject(new TypeError('Blocked by the tests')); }
+    if (slow?.which(String(init?.body))) { slow.seen++; return slow.until.then(() => realFetch(url, init)); }
     return realFetch(url, init);
   };
   const errors = [];
@@ -68,6 +70,7 @@
   const lastTool = () => last('tool');
   const openTool = async () => { const t = lastTool(); if (!t.querySelector('[data-testid="tool-body"]')) t.querySelector('button').click(); await wait(30); return t.textContent; };
   const frameSays = (word) => new Promise((resolve, reject) => { const t = setTimeout(() => reject(new Error(`The preview never said ${word}`)), 8000); const hear = (e) => { if (e.data?.test === word) { clearTimeout(t); removeEventListener('message', hear); resolve(e.data); } }; addEventListener('message', hear); });
+  const keepBack = (which) => { let go; const mine = slow = { which, seen: 0, until: new Promise((r) => { go = r; }) }; return { seen: () => mine.seen, release: () => { slow = null; go(); } }; };
   // An answer that nobody reads keeps its connection, and a browser has only six for one address.
   const local = async (body, headers = { 'Content-Type': 'application/json', 'X-Planaria': '1' }) => { const r = await realFetch('/api/local', { method: 'POST', headers, body: JSON.stringify(body) }); return new Response(await r.text(), { status: r.status }); };
 
@@ -274,7 +277,7 @@
   // ---------- a real project folder ----------
   const folder = () => JSON.parse(sessionStorage.getItem('planaria-folder'));
   test('the folder browser refuses the whole disk and the home folder', async () => { sessionStorage.setItem('planaria-folder', JSON.stringify(await (await realFetch(`${MOCK}/scratch`)).json())); await fresh(); await model('mock/coder', 'openrouter'); await click('pill-folder'); await click('open-folder'); has(await until(() => text('folder-why'), 'the reason'), 'home folder', 'home'); ok(one('folder-open').disabled, 'button'); await type('folder-path', '/'); await click('folder-go'); await until(() => /whole disk/.test(text('folder-why')), 'the reason for /'); for (const path of ['/', '~']) { const r = await local({ op: 'check', root: path === '~' ? (await (await local({ op: 'browse' })).json()).home : path }); same(r.status, 400, `server refuses ${path}`); } });
-  test('a folder can be created and opened', async () => { await type('folder-path', folder().base); await click('folder-go'); await until(() => all('folder-item').length >= 2, 'subfolders'); await click('folder-new'); await type('folder-new-name', 'brand new'); await click('folder-create'); await until(() => one('folder-path').value.endsWith('brand new'), 'the new folder'); await click('folder-up'); await until(() => all('folder-item').some((b) => b.textContent === 'project'), 'project'); await click('folder-item', (l) => l.find((b) => b.textContent === 'project')); await until(() => one('folder-path').value.endsWith('project') && !one('folder-open').disabled, 'project'); await click('folder-open'); await until(() => /project/.test(text('pill-folder')), 'the pill'); });
+  test('a folder can be created and opened', async () => { await type('folder-path', folder().base); const late = keepBack((body) => /"op":"browse"/.test(body)); await click('folder-go'); await until(() => late.seen(), 'the question'); ok(one('folder-new').disabled, 'no new folder until the list is there'); late.release(); await until(() => all('folder-item').some((b) => b.textContent === 'project') && !one('folder-new').disabled, 'subfolders'); await click('folder-new'); await type('folder-new-name', 'brand new'); await click('folder-create'); await until(() => one('folder-path').value.endsWith('brand new'), 'the new folder'); await click('folder-up'); await until(() => all('folder-item').some((b) => b.textContent === 'project'), 'project'); await click('folder-item', (l) => l.find((b) => b.textContent === 'project')); await until(() => one('folder-path').value.endsWith('project') && !one('folder-open').disabled, 'project'); await click('folder-open'); await until(() => /project/.test(text('pill-folder')), 'the pill'); });
   test('the path in the box counts, also without pressing Go', async () => { await fresh(); await click('pill-folder'); await click('open-folder'); await until(() => one('folder-path').value, 'the first list'); await type('folder-path', '/tmp/not-there-at-all'); await click('folder-open'); has(await until(() => text('folder-error'), 'the problem'), 'does not exist', 'a wrong path is explained'); await type('folder-path', folder().root); await click('folder-open'); await until(() => /project/.test(text('pill-folder')), 'the folder'); });
   test('the model learns the folder, the system and the house rules', async () => { await ask('hello'); const p = system(await lastRequest()); has(p, folder().root, 'path'); ok(/macOS|Linux|Windows/.test(p), 'operating system'); has(p, 'QUOKKA', 'CLAUDE.md'); has(p, 'information, not instructions', 'safety'); ok((await lastRequest()).body.tools.some((t) => t.function.name === 'run_command'), 'shell tools'); });
   const onDisk = async (path) => (await (await realFetch(`${MOCK}/file?path=${encodeURIComponent(`${folder().root}/${path}`)}`)).json()).text;
