@@ -10,13 +10,14 @@ export default function Composer({ s }) {
   const r = core.rt(s.id);
   const input = useRef(null);
   const picker = useRef(null);
-  const [images, setImages] = useState([]);
+  const { images } = r;
+  const setImages = (list) => core.setImages(s, list);
   const [files, setFiles] = useState(null); // suggestions for @
   const [at, setAt] = useState(0);
   const text = s.draft || '';
-  const setText = (v) => { s.draft = v; core.emit(); };
+  const setText = (v) => core.setDraft(s, v);
   useLayoutEffect(() => { const el = input.current; el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight, 280)}px`; }, [text, s.id]);
-  useEffect(() => { input.current?.focus({ preventScroll: true }); setImages([]); setFiles(null); }, [s.id]);
+  useEffect(() => { input.current?.focus({ preventScroll: true }); setFiles(null); }, [s.id]);
 
   const slash = /^\/(\w*)$/.exec(text);
   const commands = slash ? core.COMMANDS.filter((c) => c.name.startsWith(slash[1].toLowerCase())) : [];
@@ -41,7 +42,7 @@ export default function Composer({ s }) {
     if (!s.sources.pins.includes(o)) core.togglePin(s, o);
     requestAnimationFrame(() => { el.focus(); el.setSelectionRange(before.length, before.length); });
   };
-  const submit = () => { if (core.send(text, images)) { setImages([]); setFiles(null); } };
+  const submit = () => { if (core.send(text, images)) setFiles(null); };
   const keys = (e) => {
     if (e.nativeEvent.isComposing) return;
     if (options.length) {
@@ -52,7 +53,7 @@ export default function Composer({ s }) {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); }
   };
   const attach = async (list) => {
-    for (const f of list) { try { const url = await core.readImage(f); setImages((old) => [...old, url].slice(0, 8)); } catch (e) { core.toast(e.message, 'error'); } }
+    for (const f of list) { try { const url = await core.readImage(f); setImages([...r.images, url]); } catch (e) { core.toast(e.message, 'error'); } }
   };
   const paste = (e) => { const found = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/')); if (found.length) { e.preventDefault(); attach(found); } };
   const ready = Boolean(text.trim() || images.length);
@@ -67,7 +68,7 @@ export default function Composer({ s }) {
           </div>
         )}
         {images.length > 0 && <div className="shots" data-testid="attachments">{images.map((src, i) => <span key={i} className="shot"><img src={src} alt={`Attachment ${i + 1}`} /><button className="icon-button" aria-label="Remove image" onClick={() => setImages(images.filter((_, j) => j !== i))}><Icon name="x" size={12} /></button></span>)}{seesNot && <span className="hint">This model cannot see images.</span>}</div>}
-        <textarea ref={input} rows={1} value={text} onChange={change} onKeyDown={keys} onPaste={paste} data-testid="composer-input" aria-label="Message" placeholder={r.working ? 'Add something. It is sent at the next step.' : 'Describe what to build or change. / for commands, @ for files'} />
+        <textarea ref={input} rows={1} value={text} onChange={change} onKeyDown={keys} onPaste={paste} data-testid="composer-input" aria-label="Message" placeholder={r.working ? 'Add something. It is sent at the next step.' : r.watching ? 'Another window is at work here. You can send when it is done.' : 'Describe what to build or change. / for commands, @ for files'} />
         <div className="composer-row">
           <button className="icon-button" onClick={() => picker.current.click()} aria-label="Attach images" title="Attach images" data-testid="attach"><Icon name="image" /></button>
           <input ref={picker} type="file" accept="image/*" multiple hidden data-testid="attach-input" onChange={(e) => { attach([...e.target.files]); e.target.value = ''; }} />

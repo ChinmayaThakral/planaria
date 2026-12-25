@@ -24,9 +24,9 @@ export default function Transcript({ s }) {
             const next = s.items[i + 1];
             // The model's name goes under the last thing it says before the person speaks or another model takes over.
             const signs = it.type === 'assistant' && it.text && !it.live && !(i === last && r.working) && (!next || next.type === 'user' || next.type === 'note' || (next.type === 'assistant' && next.by?.key !== it.by?.key));
-            return <Item key={it.id} it={it} rev={it.rev} sid={s.id} signs={signs} latest={i === last} idle={!r.working} />;
+            return <Item key={it.id} it={it} rev={it.rev} sid={s.id} signs={signs} latest={i === last} idle={!r.working && !r.watching} />;
           })}
-          {r.working ? <Working r={r} s={s} /> : <GoesOn s={s} />}
+          {r.working ? <Working r={r} s={s} /> : r.watching ? <Elsewhere /> : <GoesOn s={s} />}
         </div>
       </div>
       {away && <button className="jump" onClick={jump} data-testid="jump"><Icon name="down" />Latest</button>}
@@ -46,6 +46,8 @@ function GoesOn({ s }) {
       : `${x.short ? 'the summary and ' : 'everything, '}${x.short ? all : `word for word: ${all}`}, ${k(x.tokens)} tokens`;
   return <p className="goes-on" data-testid="goes-on" role="status"><Icon name="chip" size={14} /><span><b>{x.name}</b> goes on from here with {what}.{x.kept > 0 && ` ${count(x.kept, 'result')} with keys in ${x.kept === 1 ? 'it stays' : 'them stay'} with the service that read ${x.kept === 1 ? 'it' : 'them'}.`}</span></p>;
 }
+
+const Elsewhere = () => <div className="working" data-testid="elsewhere" role="status"><Mark size={18} busy /><span>Another window is at work in this conversation. What it does shows up here.</span></div>;
 
 function Working({ r, s }) {
   const [, tick] = useState(0);
@@ -171,11 +173,11 @@ function Approval({ it, sid }) {
       {ask.kind === 'diff' && !ask.diffs && (ask.diff ? <div data-testid="approval-detail"><Diff diff={ask.diff} path={ask.path} max={2000} /></div> : <p data-testid="approval-detail">{ask.path} is not a text file, so its contents cannot be shown.</p>)}
       {ask.risks?.length > 0 && <ul className="risks" data-testid="risks">{ask.risks.map((r) => <li key={r}>{r}</li>)}</ul>}
       {ask.hint && <p className="hint">{ask.hint}</p>}
-      <div className="buttons">
+      {core.rt(sid).watching ? <p className="hint">The answer has to come from the window that is at work.</p> : <div className="buttons">
         <button className="button primary" data-testid="allow-once" onClick={() => answer('once')}>{ask.yes || 'Allow once'}</button>
         {ask.always && <button className="button" data-testid="allow-always" onClick={() => answer('always')} title="For this session. Anything risky still asks.">Always allow {it.name}</button>}
         <button className="button" data-testid="deny" onClick={() => answer('deny')}>Deny</button>
-      </div>
+      </div>}
     </section>
   );
 }
@@ -190,6 +192,7 @@ function Question({ it, sid }) {
   return (
     <section className="approval" data-testid="question" aria-label="The model has a question">
       <h3>{question}</h3>
+      {core.rt(sid).watching && <p className="hint">The answer has to come from the window that is at work.</p>}
       <div className="options">{options.map((o) => <button key={o} className={picked.includes(o) ? 'option on' : 'option'} data-testid="question-option" aria-pressed={multiple ? picked.includes(o) : undefined} onClick={() => toggle(o)}>{o}</button>)}</div>
       <form className="own-answer" onSubmit={submit}><input value={own} onChange={(e) => setOwn(e.target.value)} placeholder="Or type your own answer" data-testid="question-own" aria-label="Your own answer" /><button className="button primary" data-testid="question-send" disabled={!picked.length && !own.trim()}>Answer</button><button type="button" className="button" onClick={() => reply('')}>Skip</button></form>
     </section>

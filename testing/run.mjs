@@ -9,8 +9,10 @@ import { createRequire } from 'node:module';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { get } from 'node:http';
+import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { twoWindows } from './two.mjs';
 
 const here = import.meta.dirname;
 const root = path.dirname(here);
@@ -32,7 +34,7 @@ if (!launcher) { console.error(`Playwright is not installed. Run "npm install --
 
 const children = [];
 const start = (cmd, args, env = {}) => { const c = spawn(cmd, args, { cwd: root, env: { ...process.env, ...env }, stdio: ['ignore', 'ignore', 'inherit'], detached: !WINDOWS }); children.push(c); return c; };
-const serve = (env) => start(program || process.execPath, program ? [inside] : packaged ? ['dist/server.js'] : ['scripts/next.mjs', 'start', '-H', '127.0.0.1', '-p', '8767'], { HOSTNAME: '127.0.0.1', PORT: '8767', NODE_ENV: 'production', ...(program && { ELECTRON_RUN_AS_NODE: '1' }), ...env });
+const serve = (env, port = 8767) => start(program || process.execPath, program ? [inside] : packaged ? ['dist/server.js'] : ['scripts/next.mjs', 'start', '-H', '127.0.0.1', '-p', String(port)], { HOSTNAME: '127.0.0.1', PORT: String(port), NODE_ENV: 'production', ...(program && { ELECTRON_RUN_AS_NODE: '1' }), ...env });
 const end = (c) => { try { if (WINDOWS) spawnSync('taskkill', ['/PID', String(c.pid), '/T', '/F'], { stdio: 'ignore' }); else process.kill(-c.pid, 'SIGTERM'); } catch { /* already gone */ } };
 const stop = () => children.forEach(end);
 const history = mkdtempSync(path.join(os.tmpdir(), 'planaria-history-')); // stands in for your home folder, where Claude Code keeps its sessions
@@ -43,7 +45,8 @@ const answers = (url) => new Promise((resolve) => { get(url, (res) => { res.dest
 const up = async (url) => { for (let i = 0; i < 100; i++) { if (await answers(url)) return; await new Promise((r) => { setTimeout(r, 200); }); } throw new Error(`${url} did not start`); };
 
 start(WINDOWS ? 'python' : 'python3', ['-I', path.join(here, 'mock_server.py'), String(MOCK)], { PLANARIA_HISTORY: history, TMPDIR: history, TEMP: history, TMP: history });
-const app = serve({ PLANARIA_TESTING: '1', PLANARIA_HISTORY: history, PLANARIA_HOME: path.join(history, 'home'), PLANARIA_CHATGPT_AUTH: `http://127.0.0.1:${MOCK}/chatgpt`, PLANARIA_CHATGPT_API: `http://127.0.0.1:${MOCK}/plan`, PLANARIA_SEARCH_URL: `http://127.0.0.1:${MOCK}/search`, NEXT_TELEMETRY_DISABLED: '1' });
+const TESTING = { PLANARIA_TESTING: '1', PLANARIA_HISTORY: history, PLANARIA_HOME: path.join(history, 'home'), PLANARIA_CHATGPT_AUTH: `http://127.0.0.1:${MOCK}/chatgpt`, PLANARIA_CHATGPT_API: `http://127.0.0.1:${MOCK}/plan`, PLANARIA_SEARCH_URL: `http://127.0.0.1:${MOCK}/search`, NEXT_TELEMETRY_DISABLED: '1' };
+const app = serve(TESTING);
 await up(`http://127.0.0.1:${MOCK}/log`);
 await up('http://127.0.0.1:8767/');
 
@@ -60,7 +63,7 @@ const only = process.argv[2] ? `window.__planariaOnly = new RegExp(${JSON.string
 // Before anything of the app runs: it asks for its models as soon as the page opens, and that must reach the pretend
 // service. The frames in the page are left alone.
 await page.addInitScript({ content: `if (window === window.top) {\n${only}\n${runner}\n}` });
-await page.goto('http://localhost:8767/');
+await page.goto('http://localhost:8767/', { timeout: 90_000 }); // a busy computer takes its time with the first page
 const limit = Date.now() + 15 * 60_000;
 let result;
 for (;;) {
@@ -70,6 +73,15 @@ for (;;) {
 }
 if (shots) await page.screenshot({ path: shots });
 const failed = (result?.results || []).filter((r) => !r.pass);
+const check = (name, ok) => { console.log(`${ok ? 'pass' : 'FAIL'}  ${name}`); if (!ok) failed.push(name); };
+if (!process.argv[2] || /two windows/i.test(process.argv[2])) {
+  // The desktop app and the command each have a server and a port, and share only the copies on disk.
+  const port = await new Promise((resolve) => { const s = createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); }); });
+  serve(TESTING, port);
+  await up(`http://127.0.0.1:${port}/`);
+  await page.close();
+  await twoWindows(browser, check, watch, port);
+}
 if (!process.argv[2] || /pass/i.test(process.argv[2])) await withPass();
 await browser.close();
 if (!result?.done) console.log(`The tests did not finish. Last one: ${result?.current}`);
@@ -84,7 +96,6 @@ async function withPass() {
   serve({ PLANARIA_PASS: pass, NEXT_TELEMETRY_DISABLED: '1' });
   await up('http://127.0.0.1:8767/');
   const post = (body, headers = {}) => fetch('http://localhost:8767/api/local', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Planaria': '1', ...headers }, body: JSON.stringify(body) });
-  const check = (name, ok) => { console.log(`${ok ? 'pass' : 'FAIL'}  ${name}`); if (!ok) failed.push(name); };
   check('with a pass set, other programs on this computer are refused', (await post({ op: 'procs' })).status === 403 && (await post({ op: 'procs' }, { 'X-Planaria-Pass': 'wrong' })).status === 403 && (await post({ op: 'code' })).status === 403);
   const { code } = await (await post({ op: 'code' }, { 'X-Planaria-Pass': pass })).json();
   const visit = async (address) => { const p = await (await browser.newContext()).newPage(); watch(p); await p.goto(address); await p.getByTestId('app').waitFor(); await p.waitForTimeout(800); const locked = await p.getByTestId('locked').count(); return { locked: locked > 0, url: p.url() }; };

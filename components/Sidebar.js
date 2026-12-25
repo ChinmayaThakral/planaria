@@ -45,7 +45,7 @@ function Row({ s }) {
   return (
     <div className={`row${s.id === state.currentId ? ' current' : ''}`} data-testid="session-row" data-id={s.id} data-pinned={s.pinned || undefined}>
       <button className="row-main" onClick={() => core.select(s.id)} aria-current={s.id === state.currentId ? 'page' : undefined}>
-        {r.working && <span className={needs ? 'dot needs' : 'dot'} title={needs ? 'Waiting for you' : 'Working'} />}
+        {(r.working || r.watching) && <span className={needs ? 'dot needs' : 'dot'} title={needs ? 'Waiting for you' : r.working ? 'Working' : 'Working in another window'} />}
         {s.pinned && !r.working && <Icon name="pin" size={12} />}
         <span className="row-title">{s.title}</span>
       </button>

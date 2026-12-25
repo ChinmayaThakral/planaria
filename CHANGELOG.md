@@ -10,8 +10,14 @@ sessions along.
   Node.js nor a terminal has to be there. It is not signed: the README says what to click the first time.
 - **Windows without WSL**, in the app and with the `planaria` command. Commands run in the bash of Git for
   Windows, and whatever a command started ends with it.
-- The app and the command find each other's sessions.
+- **Safe in several windows.** One conversation can be open in two tabs, or in the app and a browser. One
+  works, the others look on, and each finds what was said in the other one.
 - Commands written for PowerShell or cmd are looked at for risks as well, on every system.
+
+Fixed:
+
+- With two tabs open, the one that saved last could write over messages, typed text and keys of the other.
+- Pictures of a waiting message were lost after Stop, and attached ones after a look at another session.
 
 ## 0.1.0, 2026-12-25
 

@@ -6,7 +6,7 @@ Planaria itself. Humans are welcome to read it too.
 Next.js (App Router) and React in plain JavaScript. No UI library, no database, no other packages. Keep it that way: every dependency can run code next to the user's keys. The one exception is the desktop app, which holds Electron and npm. Both have a fixed version and hash in `desktop/build.mjs`, and neither is in `package.json`.
 
 - `lib/core.js`: state, the agent loop, permissions, bench. Components only read `state` and call its functions.
-- `lib/store.js`: conversations in the browser's large store, one record per message or step. Settings and keys stay in localStorage. `lib/copies.js` and `lib/server/copies.js`: the second copy in `~/.planaria/sessions`.
+- `lib/store.js`: conversations in the browser's large store, one record per message or step. Settings and keys stay in localStorage. `lib/copies.js` and `lib/server/copies.js`: the second copy in `~/.planaria/sessions`. `lib/claims.js`: which window works in a conversation. `lib/versions.js`: which of two versions holds the other one.
 - `lib/models.js`: everything that talks to a model server (`lib/responses.js`: the format of a ChatGPT plan). `lib/context.js`: what a model gets to see. `lib/tools.js`: the tools and when they ask.
 - `lib/shelf.js`: the models that **Get a model** offers. Names and sizes are checked, not guessed.
 - `lib/agents.js`: handing the conversation to a coding agent such as Claude Code, and recording what it does.
@@ -29,7 +29,8 @@ Next.js (App Router) and React in plain JavaScript. No UI library, no database, 
 10. Plans and agents need the browser pass. `PLANARIA_TESTING` lifts that for the tests and is set nowhere else. An agent only ever gets a one-time yes. What is always allowed is remembered here.
 11. A connector for an agent has a fixed version and is installed without its scripts. Read its changes before you raise the version.
 12. When another model steps in (planner, helper, the list for when one is not available), a rule that counts decides, never a model. A quiet line in the conversation says what happened and why.
-13. The window of the desktop app shows only the app's own page, without Node.js in it. Links open in the browser. `desktop/main.js` answers the page itself and never a frame in it, because the frames run code that a model wrote.
+13. Nothing that was said gets lost when a conversation is open in several windows, or in the app and a browser. A window claims it before it works in it, a save never writes over a version it does not know, and if both went on, both stay (`testing/two.mjs`).
+14. The window of the desktop app shows only the app's own page, without Node.js in it. Links open in the browser. `desktop/main.js` answers the page itself and never a frame in it, because the frames run code that a model wrote.
 
 ## Working on it
 

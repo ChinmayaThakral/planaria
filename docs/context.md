@@ -14,6 +14,8 @@ Conversations are kept whole in the large storage of your browser, one record fo
 
 A browser may clear what a page keeps, so there is a second copy in `~/.planaria/sessions`, which only your account can read. If the browser has forgotten everything, or you open the app in another one, the sessions come back from there. A session that you delete is deleted there too. The copy can be switched off in Settings, which deletes it.
 
+**Several windows.** The same conversation can be open in two tabs, or in the app and in a browser. While one of them works, the others look on, and what you type there waits for you. If you went on in the app, a browser shows it as soon as you come back to it. Should a conversation ever go on in two places at once, both versions stay, the second one under a new name.
+
 Each reply shows which model wrote it. **Going back:** point at one of your messages and press the arrow next to it. The conversation returns to that point, and every file changed since then goes back to how it was. What commands did stays done.
 
 ## Every step, or results first

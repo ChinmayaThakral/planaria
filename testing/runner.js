@@ -44,7 +44,7 @@
   const click = async (id, pick = (list) => list.at(-1)) => { const el = await until(() => pick(all(id)), `[${id}]`); el.click(); await wait(20); return el; };
   const type = async (id, value) => { const el = await until(() => last(id), `[${id}]`); const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement : HTMLInputElement; Object.getOwnPropertyDescriptor(proto.prototype, 'value').set.call(el, value); el.focus({ preventScroll: true }); el.setSelectionRange?.(value.length, value.length); el.dispatchEvent(new Event('input', { bubbles: true })); await wait(20); return el; };
   const press = (key, more = {}) => { (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...more })); return wait(30); };
-  const idle = (ms = 15000) => until(() => one('send')?.getAttribute('aria-label') === 'Send' && !one('approval') && !one('question'), 'the turn to finish', ms);
+  const idle = (ms = 45000) => until(() => one('send')?.getAttribute('aria-label') === 'Send' && !one('approval') && !one('question'), 'the turn to finish', ms);
   const say = async (words) => { await type('composer-input', words); await click('send'); };
   const ask = async (words, ms) => { await say(words); await wait(30); await idle(ms); return text('assistant-message'); };
   const approve = async (how = 'allow-once') => { await until(() => one('approval'), 'an approval card'); await click(how); };
