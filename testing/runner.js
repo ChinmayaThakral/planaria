@@ -389,7 +389,7 @@
   });
   test('a conversation with damaged parts opens all the same, and nothing that was said is hidden', async () => {
     const by = { key: 'x', name: 'Mock Coder', on: 'Home PC' }; const odd = [{ id: 'odd1', type: 'user', text: 'question ONE' }, { id: 'odd2', type: 'assistant', text: { note: 'answer TWO' }, by, calls: 'x', usage: 7 }, { id: 'odd3', type: 'tool', name: 'use_team', status: 'done', output: 'output THREE', team: [{ lane: 'l1', status: 'done' }] }, { id: 'odd4', type: 'from a later version', text: 'x' }, { id: 'odd5', type: 'tool', name: 'no_such_step', args: 5, output: { a: 'FOUR' }, show: 3 }, { type: 'user' }, { id: 'odd6', type: 'user', text: 'question FIVE', images: 'x' }];
-    await elsewhere('theoddone001', 'The odd one', odd.filter((it) => it.id), { folder: 7, files: null, usage: null, plan: {}, queue: 'x', goal: 'x', sources: 5, team: null, mode: null, order: odd.map((it) => it.id || 'missing') });
+    await elsewhere('theoddone001', 'The odd one', odd.filter((it) => it.id), { folder: 7, files: null, usage: null, plan: {}, queue: [null, 'x', { text: 5 }], goal: 'x', sources: 5, team: null, mode: null, order: odd.map((it) => it.id || 'missing') });
     const row = () => all('session-row').find((r) => r.textContent.includes('The odd one')); await until(row, 'the session'); console.log('the next error is on purpose'); row().querySelector('button').click(); await until(() => text('transcript').includes('question FIVE'), 'it is open'); for (const word of ['question ONE', 'answer TWO']) has(text('transcript'), word, 'shown'); has(text('unshown'), 'output THREE', 'what cannot be drawn is there as text'); same(all('unshown').length, 1, 'and only that');
     has(await ask('hello'), 'Hello from', 'and it goes on'); has(JSON.stringify((await lastRequest()).body.messages), 'answer TWO', 'with all of it'); same(all('unshown').length, 1, 'still'); row().querySelector('[data-testid="row-menu"]').click(); await wait(30); await click('row-delete'); await click('confirm-yes'); await until(() => !row(), 'the end of it');
   });
@@ -425,6 +425,12 @@
   test('a call interrupted by a reload does not break the conversation', async () => { await say('write file'); await until(() => one('approval'), 'the card'); await wait(600); });
   reload('the page reloads while a card is open');
   test('the open card is gone and the conversation still works', async () => { await until(() => one('app'), 'the app'); ok(!one('approval'), 'card'); same(last('tool').dataset.status, 'stopped', 'status'); has(await ask('hello'), 'Hello from', 'reply'); has(JSON.stringify((await lastRequest()).body.messages), 'interrupted', 'result for the open call'); });
+
+  test('a message with a picture waits when the page reloads', async () => { await fresh(); await on('mock/coder', 'openrouter'); await say('slow'); await until(() => /word5/.test(text('assistant-message')), 'the start'); await give(); await say('describe'); await until(() => one('queue'), 'the queue'); await wait(700); });
+  reload('the page reloads while a message with a picture waits');
+  test('and is in the box again, together with its picture', async () => {
+    await until(() => one('composer-input')?.value === 'describe', 'its words'); await until(() => one('attachments')?.querySelector('img'), 'its picture'); ok(!one('queue'), 'nothing waits any more'); await click('send'); await idle(); has(text('assistant-message'), 'I see 1 image', 'the model gets both');
+  });
 
   test('a browser without any room left loses nothing', async () => {
     await fresh(); await ask('remember LYCHEE'); await wait(700); const { put } = IDBObjectStore.prototype; memory.full = (await session()).id;
