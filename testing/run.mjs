@@ -1,7 +1,8 @@
 // Runs the browser tests from start to finish:   npm test
 // Needs a production build (npm run build), Python 3, and Playwright (npm install --no-save playwright).
 // With PLANARIA_DIST=1 it tests the package that people install instead (npm run package), and with
-// PLANARIA_BROWSER=firefox or webkit it uses the engine of Firefox or Safari.
+// PLANARIA_BROWSER=firefox or webkit it uses the engine of Firefox or Safari. With PLANARIA_APP=<the program of the
+// desktop app> it tests the server inside of that app, which runs in Electron. For its window there is desktop.mjs.
 // Everything happens on port 8767 with a pretend model, so your own sessions and money are never touched.
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -16,8 +17,12 @@ const root = path.dirname(here);
 const MOCK = 8768;
 const shots = process.env.PLANARIA_SHOTS;
 
+const WINDOWS = process.platform === 'win32';
 const packaged = Boolean(process.env.PLANARIA_DIST);
-if (!existsSync(path.join(root, packaged ? 'dist' : '.next', 'BUILD_ID'))) { console.error(`Run "npm run ${packaged ? 'package' : 'build'}" first.`); process.exit(2); }
+const program = process.env.PLANARIA_APP && path.resolve(process.env.PLANARIA_APP);
+const inside = program && path.join(path.dirname(program), WINDOWS ? 'resources' : '../Resources', 'app/dist/server.js');
+if (program && !existsSync(inside)) { console.error(`${inside} is not there. Run "npm run package && node desktop/build.mjs --app" first.`); process.exit(2); }
+if (!program && !existsSync(path.join(root, packaged ? 'dist' : '.next', 'BUILD_ID'))) { console.error(`Run "npm run ${packaged ? 'package' : 'build'}" first.`); process.exit(2); }
 const engine = process.env.PLANARIA_BROWSER || 'chromium';
 let launcher;
 for (const base of [import.meta.url, ...(process.env.NODE_PATH || '').split(path.delimiter).filter(Boolean).map((p) => `${p}/`)]) {
@@ -25,10 +30,9 @@ for (const base of [import.meta.url, ...(process.env.NODE_PATH || '').split(path
 }
 if (!launcher) { console.error(`Playwright is not installed. Run "npm install --no-save playwright && npx playwright install ${engine}", or run the tests by hand as the README explains.`); process.exit(2); }
 
-const WINDOWS = process.platform === 'win32';
 const children = [];
 const start = (cmd, args, env = {}) => { const c = spawn(cmd, args, { cwd: root, env: { ...process.env, ...env }, stdio: ['ignore', 'ignore', 'inherit'], detached: !WINDOWS }); children.push(c); return c; };
-const serve = (env) => start(process.execPath, packaged ? ['dist/server.js'] : ['scripts/next.mjs', 'start', '-H', '127.0.0.1', '-p', '8767'], { HOSTNAME: '127.0.0.1', PORT: '8767', NODE_ENV: 'production', ...env });
+const serve = (env) => start(program || process.execPath, program ? [inside] : packaged ? ['dist/server.js'] : ['scripts/next.mjs', 'start', '-H', '127.0.0.1', '-p', '8767'], { HOSTNAME: '127.0.0.1', PORT: '8767', NODE_ENV: 'production', ...(program && { ELECTRON_RUN_AS_NODE: '1' }), ...env });
 const end = (c) => { try { if (WINDOWS) spawnSync('taskkill', ['/PID', String(c.pid), '/T', '/F'], { stdio: 'ignore' }); else process.kill(-c.pid, 'SIGTERM'); } catch { /* already gone */ } };
 const stop = () => children.forEach(end);
 const history = mkdtempSync(path.join(os.tmpdir(), 'planaria-history-')); // stands in for your home folder, where Claude Code keeps its sessions
