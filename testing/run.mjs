@@ -57,7 +57,8 @@ const DROPPED = /Failed to load resource|ERR_|Cross-Origin Request Blocked.*did 
 const watch = (p) => p.on('request', (r) => { if (!/^(http:\/\/(localhost|127\.0\.0\.1):|blob:|data:)/.test(r.url())) problems.push(`This left the computer: ${r.url()}`); });
 watch(page);
 page.on('pageerror', (e) => problems.push(e.message));
-page.on('console', (m) => { const t = m.text(); if (/^(pass|FAIL) |tests passed$/.test(t)) console.log(t); else if (m.type() === 'error' && !DROPPED.test(t)) problems.push(t); });
+let planned = 0; // errors that a test causes, to see that the page stays whole
+page.on('console', (m) => { const t = m.text(); if (/^(pass|FAIL) |tests passed$/.test(t)) console.log(t); else if (t === 'the next error is on purpose') planned++; else if (m.type() === 'error' && !DROPPED.test(t)) { if (planned) planned--; else problems.push(t); } });
 const runner = readFileSync(path.join(here, 'runner.js'), 'utf8');
 const only = process.argv[2] ? `window.__planariaOnly = new RegExp(${JSON.stringify(process.argv[2])}, 'i');` : '';
 // Before anything of the app runs: it asks for its models as soon as the page opens, and that must reach the pretend

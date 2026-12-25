@@ -1,5 +1,8 @@
 // The rules for paths and commands, without a browser and in a moment:   npm run check
 // They are the same on every system, so what Windows needs is checked on a Mac as well.
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { handover } from '../lib/agents.js';
 import { conversation, fit, lookBack, measure } from '../lib/context.js';
 import { fromFolder, globMatcher, inGitDir, isElsewhere, isSecretPath } from '../lib/glob.js';
@@ -403,6 +406,48 @@ same('in a hidden tab, which is slow', givenUp({ far: true, every: 60, heardAt: 
 same('a service, after this computer slept', givenUp({ far: true, every: 2, heardAt: 2, sleepAt: 10, slept: 3600 }), 30);
 same('a model on this computer, which slept too', givenUp({ far: false, every: 2, sleepAt: 10, slept: 36_000 }), 902);
 same('it slept, and the words go on', givenUp({ far: true, every: 2, sleepAt: 10, slept: 3600, heardAt: 20 }), 258);
+
+// ---------- damaged copies of conversations ----------
+
+// A power cut, a full disk or a hand in the folder: whatever is still there of a conversation has to come back.
+{
+  const place = mkdtempSync(path.join(os.tmpdir(), 'planaria-rules-'));
+  process.env.PLANARIA_HOME = place;
+  const copy = (what, more = {}) => copies({ what, ...more }, { guarded: true }).catch((e) => ({ error: e.message }));
+  const [talk, count] = [[{ id: 'm1', type: 'user', text: 'Build the page\nwith a form' }, { id: 'm2', type: 'assistant', text: 'Done. QUINCE' }, { id: 'm3', type: 'user', text: 'Thanks' }], { here: 3 }];
+  const at = (name) => path.join(place, 'sessions', name);
+  const start = async (id) => { await copy('save', { id, head: { id, title: 'My page', order: talk.map((it) => it.id), seen: count, saved: 5000 }, items: talk, fresh: true, seen: count, saved: 5000 }); };
+  const back = async (id) => { const [{ list }, got] = [await copy('list'), await copy('read', { id })]; const x = list.find((y) => y.id === id); return [x ? [x.saved === 5000 ? 'as it was' : x.saved ? 'made anew' : 'older than any', x.seen || null] : 'not there', got.head?.title ?? got.error, got.items?.map((it) => it.id).join(' ') ?? '']; };
+  const whole = [['as it was', count], 'My page', 'm1 m2 m3'];
+  const [anew, none] = [[['made anew', null], 'Build the page', 'm1 m2 m3'], ['not there', 'There is no copy of that session.', '']];
+  for (const [name, harm, want] of [
+    ['nothing is wrong', () => {}, whole],
+    ['the facts are empty', (id) => writeFileSync(at(`${id}.json`), ''), anew],
+    ['the facts are full of zeros', (id) => writeFileSync(at(`${id}.json`), Buffer.alloc(200)), anew],
+    ['the facts are cut off', (id) => writeFileSync(at(`${id}.json`), readFileSync(at(`${id}.json`)).subarray(0, 30)), anew],
+    ['the facts are something else', (id) => writeFileSync(at(`${id}.json`), '[1, 2]'), anew],
+    ['a first copy that was never finished', (id) => rmSync(at(`${id}.json`)), none],
+    ['the last line is cut off', (id) => writeFileSync(at(`${id}.jsonl`), readFileSync(at(`${id}.jsonl`)).subarray(0, -12)), [['as it was', count], 'My page', 'm1 m2']],
+    ['zeros at the end', (id) => writeFileSync(at(`${id}.jsonl`), Buffer.concat([readFileSync(at(`${id}.jsonl`)), Buffer.alloc(500)])), whole],
+    ['lines that are something else', (id) => writeFileSync(at(`${id}.jsonl`), `null\n7\n{"id":5}\n${readFileSync(at(`${id}.jsonl`))}\u0000\ufffd{`), whole],
+    ['the messages are gone', (id) => rmSync(at(`${id}.jsonl`)), [['older than any', null], 'My page', '']],
+    ['the messages are empty', (id) => writeFileSync(at(`${id}.jsonl`), ''), [['older than any', null], 'My page', '']],
+    ['both are empty', (id) => ['json', 'jsonl'].forEach((x) => writeFileSync(at(`${id}.${x}`), '')), none],
+    ['a copy of another file', (id) => writeFileSync(at(`${id}.json`), JSON.stringify({ id: 'another1', order: [] })), ['not there', 'There is no copy of that session.', '']],
+    ['a folder with that name', (id) => { rmSync(at(`${id}.json`)); mkdirSync(at(`${id}.json`)); }, none],
+  ]) {
+    const id = `case${String(done).padStart(4, '0')}`;
+    await start(id);
+    harm(id);
+    same(`damaged copies: ${name}`, await back(id), want);
+  }
+  await start('goeson01');
+  writeFileSync(at('goeson01.jsonl'), readFileSync(at('goeson01.jsonl')).subarray(0, -12)); // cut off, and then the work goes on
+  const longer = { id: 'goeson01', title: 'My page', order: ['m1', 'm2', 'm3', 'm4'], seen: { here: 4 }, saved: 6000 };
+  await copy('save', { id: 'goeson01', head: longer, items: [{ id: 'm4', type: 'user', text: 'More' }], seen: longer.seen, saved: longer.saved });
+  same('damaged copies: what is added later is not swallowed', (await copy('read', { id: 'goeson01' })).items.map((it) => it.id).join(' '), 'm1 m2 m4');
+  rmSync(place, { recursive: true, force: true });
+}
 
 console.log(wrong.length ? `${wrong.length} of ${done} rules are wrong:\n  ${wrong.join('\n  ')}` : `${done} rules are right`);
 process.exit(wrong.length ? 1 : 0);

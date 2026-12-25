@@ -4,6 +4,7 @@ import * as core from '../lib/core.js';
 import { compactDiff } from '../lib/diff.js';
 import { TOOLS } from '../lib/tools.js';
 import { dollars } from './ContextBar.js';
+import Guard from './Guard.js';
 import { Icon, Mark } from './icons.js';
 import Markdown, { CopyButton } from './Markdown.js';
 
@@ -46,14 +47,14 @@ export default function Transcript({ s }) {
           {line.slice(first).map((it, at) => {
             const i = first + at;
             const next = line[i + 1];
-            if (it.team) return <Team key={it.id} it={it} s={s} lanes={lanes} />;
+            if (it.team) return <Safe key={it.id} it={it}><Team it={it} s={s} lanes={lanes} /></Safe>;
             // Another model in the middle of the work: one quiet line says so.
             const by = it.type === 'assistant' ? it.by?.key : it.type === 'tool' ? who : '';
             const takes = it.type === 'assistant' && who && by && who !== by;
             who = by;
             // The model's name goes under the last thing it says before the person speaks or another model takes over.
             const signs = it.type === 'assistant' && it.text && !it.live && !(i === last && r.working) && (!next || next.type === 'user' || next.type === 'note' || (next.type === 'assistant' && next.by?.key !== it.by?.key));
-            return <Item key={it.id} it={it} rev={it.rev} sid={s.id} signs={signs} takes={takes} latest={i === last} idle={!r.working && !r.watching} />;
+            return <Safe key={it.id} it={it}><Item it={it} rev={it.rev} sid={s.id} signs={signs} takes={takes} latest={i === last} idle={!r.working && !r.watching} /></Safe>;
           })}
           {r.working ? <Working r={r} s={s} /> : r.watching ? <Elsewhere /> : <GoesOn s={s} />}
         </div>
@@ -99,6 +100,10 @@ function Working({ r, s }) {
   const what = r.status || (change ? `${change.from} finishes this step, then ${change.to} goes on` : '') || (live?.team ? 'The team is at work' : '') || (live?.type === 'tool' && live.status === 'running' && !live.show && core.mustWait() ? 'Working, or waiting until one of your other sessions is done' : '') || (live?.writing ? `Preparing ${TOOLS[live.writing.name]?.does[0].toLowerCase() || 'a step'}${live.writing.size > 400 ? ` (${(live.writing.size / 1000).toFixed(1)}k characters)` : ''}` : live?.type === 'assistant' && live.live && live.thinking && !live.text ? 'Thinking' : r.planning ? 'Planning' : 'Working');
   return <div className="working" data-testid="working" role="status"><Mark size={18} busy /><span>{what}</span><span className="quiet" aria-hidden="true">{secs < 60 ? `${secs}s` : `${Math.floor(secs / 60)}m ${secs % 60}s`}</span></div>;
 }
+
+// What cannot be drawn is shown as plain text, so nothing that was said is ever hidden.
+const asText = (it) => [it.text, it.name && `${it.name} ${it.args || ''}`, it.output].filter((x) => typeof x === 'string' && x.trim()).join('\n\n');
+const Safe = ({ it, children }) => <Guard again={it.rev} instead={() => <div className="unshown" data-testid="unshown"><p className="quiet">This part cannot be shown the usual way, so here it is as plain text.</p><pre>{asText(it)}</pre></div>}>{children}</Guard>;
 
 const Item = memo(function Item(props) {
   // An attempt that was taken back stays in sight, but no model gets it any more.

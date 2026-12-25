@@ -4,6 +4,7 @@ import * as core from '../lib/core.js';
 import Composer from '../components/Composer.js';
 import { ContextBar } from '../components/ContextBar.js';
 import Dialogs from '../components/Dialogs.js';
+import Guard from '../components/Guard.js';
 import { Icon, Mark } from '../components/icons.js';
 import SidePane from '../components/SidePane.js';
 import Sidebar from '../components/Sidebar.js';
@@ -25,12 +26,14 @@ const away = (e) => { if (core.state.ui.menu && !e.target.closest('.menu, .pill,
 
 export default function Planaria() {
   useSyncExternalStore(core.subscribe, core.getVersion, () => 0);
+  const [failed, setFailed] = useState(null);
   useEffect(() => {
-    core.init();
+    core.init().catch((error) => setFailed({ error }));
     addEventListener('keydown', keys);
     addEventListener('mousedown', away);
     return () => { removeEventListener('keydown', keys); removeEventListener('mousedown', away); };
   }, []);
+  if (failed) throw failed.error; // app/error.js says so, instead of an empty page
   const { state } = core;
   if (!state.loaded) return null;
   const s = core.current();
@@ -39,16 +42,23 @@ export default function Planaria() {
     <div className={`app${ui.sidebar ? ' with-sidebar' : ''}${ui.pane ? ' with-pane' : ''}`} style={{ '--pane': `${state.settings.paneWidth}px` }} data-testid="app">
       {ui.sidebar && <><Sidebar /><button className="scrim" aria-label="Close sidebar" onClick={() => core.ui({ sidebar: false })} /></>}
       <main className={core.lengthOf(s) ? 'main' : 'main fresh'}>
-        <Header s={s} />
+        <Guard again={s.id} instead={() => null}><Header s={s} /></Guard>
         {ui.locked && <p className="locked" role="alert" data-testid="locked">{core.desktop ? 'This window cannot use files and commands. Close Planaria and open it again.' : <>This browser cannot use files and commands yet. Run <code>planaria</code> in your terminal once, and it opens the app with access.</>}</p>}
-        {s.asleep ? <p className="opening" role="status">Opening…</p> : <>{s.items.length ? <Transcript key={s.id} s={s} /> : <Welcome s={s} />}<Composer s={s} /></>}
+        {s.asleep ? <p className="opening" role="status">Opening…</p> : <Guard key={s.id} instead={() => <Unshown />}>{s.items.length ? <Transcript s={s} /> : <Welcome s={s} />}<Composer s={s} /></Guard>}
       </main>
-      {ui.pane && <SidePane s={s} />}
-      <Dialogs />
+      {ui.pane && <Guard again={`${s.id} ${ui.tab}`} instead={() => <aside className="pane"><p className="empty">This cannot be shown right now.</p><button className="button small" onClick={() => core.ui({ pane: false })}>Close</button></aside>}><SidePane s={s} /></Guard>}
+      <Guard again={ui.dialog} instead={() => <p className="toast error" role="alert">This cannot be shown right now. <button className="button small" onClick={core.closeDialog}>Close</button></p>}><Dialogs /></Guard>
       <div className="toasts" role="status" aria-live="polite">{ui.toasts.map((t) => <div key={t.id} className={`toast ${t.tone}`} data-testid="toast">{t.text}</div>)}</div>
     </div>
   );
 }
+
+const Unshown = () => (
+  <div className="unshown-all" role="alert" data-testid="unshown-all">
+    <p>This conversation cannot be shown right now. It is saved, and nothing in it was changed. Reload the page to try again, or go on in another session.</p>
+    <button className="button" onClick={() => window.location.reload()}>Reload</button>
+  </div>
+);
 
 const short = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${n}`);
 const dollars = (n) => (n === 0 ? '$0' : n < 0.01 ? `$${n.toFixed(4)}` : `$${n.toFixed(2)}`);

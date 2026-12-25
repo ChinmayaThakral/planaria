@@ -406,4 +406,7 @@ button.code { display: inline; text-decoration: underline dotted; text-underline
 .bench table { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; width: 100%; } .bench :is(th, td) { padding: 5px 6px; text-align: center; border-bottom: 1px solid var(--line); } .bench th { font-weight: 500; color: var(--soft); } .bench :is(th, td):first-child { text-align: left; padding-left: 0; min-width: 190px; overflow-wrap: anywhere; } .dialog:has(.bench) { width: min(940px, calc(100vw - 40px)); } .bench td .quiet { display: block; font-size: 12px; }
 .cell { display: grid; place-items: center; min-width: 26px; height: 24px; margin: 0 auto; border-radius: 6px; } .cell:disabled { opacity: 1; } .cell.pass { background: var(--add); color: var(--add-ink); } .cell.fail { background: var(--del); color: var(--del-ink); } .cell.some { background: light-dark(#F6EBD0, #3A3222); color: light-dark(#7A5A14, #E3C27A); }
 
+.broken-ways { display: flex; flex-wrap: wrap; gap: 8px; }
+.unshown-all { display: grid; justify-items: start; gap: 12px; max-width: 520px; margin: auto; padding: 0 20px; }
+.unshown pre { margin-top: 6px; font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .broken { display: grid; justify-items: start; gap: 12px; max-width: 520px; margin: 18vh auto 0; padding: 0 20px; } .broken h1 { font: 500 26px/1.25 var(--serif); }
