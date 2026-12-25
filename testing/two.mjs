@@ -188,6 +188,9 @@ export async function twoWindows(browser, check, watch, port) {
     await b.at('elsewhere').waitFor();
     // The news of it comes late, as on a busy computer. Until then the first one goes on and saves what it has.
     await b.page.evaluate(() => { const all = BroadcastChannel.prototype; const send = all.postMessage; all.postMessage = function later(m) { if (m?.gone) setTimeout(() => send.call(this, m), 2500); else send.call(this, m); }; });
+    // And this one is just reading it when it is deleted.
+    await b.page.evaluate(() => { const all = LockManager.prototype; const { query } = all; all.query = async function slow() { const got = await query.call(this); await new Promise((r) => { setTimeout(r, 1500); }); return got; }; });
+    await sleep(1500);
     await b.menu('row-delete');
     await b.at('confirm-yes').click();
     await a.until(async () => (await a.titles()).length === 1 && await a.at('stop').count() === 0, 'the end of the work');
