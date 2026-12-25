@@ -6,7 +6,7 @@
 It checks a fake key, streams scripted replies, and refuses conversations a real service would refuse.
 It also serves the test runner, a few test pages, a scratch project folder and a log the tests can read.
 """
-import base64, hashlib, http.client, json, os, re, shutil, subprocess, sys, tempfile, threading, time
+import base64, hashlib, http.client, json, os, re, shutil, socket, subprocess, sys, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -511,6 +511,10 @@ class Handler(BaseHTTPRequestHandler):
             LOG.append(entry)
         if entry['problem']:
             return self.give({'error': {'message': 'Invalid conversation: ' + entry['problem'], 'code': 400}}, 400)
+        drops = STATE.get('drops') or {}
+        if drops.get('model') == body['model'] and drops['times'] > 0:
+            drops['times'] -= 1
+            return self.broken(drops['how'], native)
         # Real services are picky about steps another model took. One wants its own signature on each, one wants thinking.
         steps = [m for m in messages if m['role'] == 'assistant' and m.get('tool_calls')]
         if body['model'] == 'mock/signed' and any(not m.get('reasoning_details') for m in steps):
@@ -605,6 +609,18 @@ class Handler(BaseHTTPRequestHandler):
             return self.stream(body, {'text': 'The text tools worked.'}, native)
         reply = scripts(name, step, messages, body.get('tools')) or {'text': f'You said: {said[:200]}'}
         self.stream(body, reply, native)
+
+    def broken(self, how, native):
+        """A connection that dies: before anything came, in the middle of a reply, or as if half a reply was all of it."""
+        self.close_connection = True
+        if how == 'gone':
+            return self.connection.shutdown(socket.SHUT_RDWR)
+        self.head(200, 'application/x-ndjson' if native else 'text/event-stream', 100_000 if how == 'hard' else None)
+        for word in ('Half ', 'of ', 'a ', 'reply'):
+            piece = {'message': {'role': 'assistant', 'content': word}, 'done': False} if native else {'choices': [{'index': 0, 'delta': {'content': word}, 'finish_reason': None}]}
+            self.wfile.write(((json.dumps(piece) + '\n') if native else f'data: {json.dumps(piece)}\n\n').encode())
+            self.wfile.flush()
+            time.sleep(0.02)
 
     def stream(self, body, reply, native):
         self.head(200, 'application/x-ndjson' if native else 'text/event-stream')

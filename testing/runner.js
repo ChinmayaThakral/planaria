@@ -11,9 +11,9 @@
 
   // ---------- nothing may leave this computer during a test ----------
   const outside = [];
-  let hurry = false; // lets a test pass over the minutes in which a goal waits for a service
+  let hurry = false; // lets a test pass over the time in which the app waits for a service
   const realTimeout = window.setTimeout;
-  window.setTimeout = (run, ms, ...more) => realTimeout(run, hurry && [1, 2, 5].includes(ms / 60_000) ? 20 : ms, ...more);
+  window.setTimeout = (run, ms, ...more) => realTimeout(run, hurry && ms >= 1000 ? 20 : ms, ...more);
   let slow = null; // lets a test keep requests back: which ones, and until when
   const realFetch = window.fetch;
   window.fetch = (input, init) => {
@@ -155,6 +155,25 @@
   });
   test('work pauses after 100 model calls', async () => { await post('/clear', {}); await mode('bypass'); await ask('loop', 90000); has(text('note-pause'), '100 model calls', 'note'); same((await log()).filter((e) => !e.cut).length, 100, 'calls'); ok(one('continue'), 'button to go on'); await mode('ask'); });
   test('a model that repeats itself is nudged, then paused', async () => { await post('/clear', {}); await ask('stuck'); has(text('note-pause'), 'same call', 'note'); ok((await log()).length < 10, 'calls'); has(JSON.stringify((await lastRequest()).body.messages), 'exact call several times', 'nudge'); });
+  const quickly = async (job) => { hurry = true; try { await job(); } finally { hurry = false; } };
+  // The pretend service loses the connection: before anything came ("gone"), in the middle of a reply ("hard"), or so that half a reply looks like all of it ("soft").
+  const drops = (how, times, id = 'mock/coder') => post('/set', { drops: { how, times, model: id } });
+  const requests = async () => (await log()).filter((e) => e.body?.messages);
+  test('a reply that breaks off is asked for again, and nothing of it stays', async () => {
+    await fresh(); await on('mock/coder', 'openrouter');
+    for (const [how, times] of [['hard', 5], ['soft', 1], ['gone', 2]]) {
+      await post('/clear', {}); await drops(how, times); await quickly(() => ask('hello')); has(text('assistant-message'), 'Hello from', `${how}: the whole reply`); hasNot(text('transcript'), 'Half of', `${how}: nothing of the half one`); ok(!one('note-error'), `${how}: no error`);
+      const sent = await requests(); same(sent.length, times + 1, `${how}: asked again`); ok(sent.every((e) => JSON.stringify(e.body.messages) === JSON.stringify(sent[0].body.messages)), `${how}: the same each time`);
+    }
+  });
+  test('a machine at home that drops the line is asked again as well', async () => { await on('mock/coder', 'home'); await drops('hard', 1); await quickly(() => ask('hello')); has(text('assistant-message'), 'Hello from', 'after an error'); await drops('soft', 1); await quickly(() => ask('hello')); has(text('assistant-message'), 'Hello from', 'and without one'); await on('mock/coder', 'openrouter'); });
+  test('what cannot be reached is said soon, and you can pick another model meanwhile', async () => {
+    await fresh(); await post('/clear', {}); await drops('gone', 99); await say('hello'); await until(() => /cannot be reached. Trying again in 1 s/.test(text('working')), 'the status'); await idle(); has(text('note-error'), 'Could not reach OpenRouter', 'the reason'); ok([3, 6].includes((await requests()).length), 'after three tries, which some browsers make twice');
+    await click('retry'); await until(() => /Trying again/.test(text('working')), 'the wait'); await model('mock/thinker', 'openrouter'); await idle(1500); has(text('assistant-message'), 'Mock Thinker on', 'the other one goes on at once'); same((await lastRequest()).problem, null, 'valid'); await drops('gone', 0); await model('mock/coder', 'openrouter');
+  });
+  test('a service that never says when a reply is complete is taken at its word', async () => {
+    await fresh(); await on('mock/plain', 'openrouter'); await ask('hello'); await post('/clear', {}); await drops('soft', 99, 'mock/plain'); await quickly(() => ask('hello')); has(text('assistant-message'), 'Half of a reply', 'the second time it counts'); same((await requests()).length, 2, 'asked twice'); await ask('hello'); same((await requests()).length, 3, 'and only once from then on'); await drops('soft', 0); await on('mock/coder', 'openrouter');
+  });
   test('busy and rate limited services are retried', async () => { has(await ask('error 500', 20000), 'second time', 'after a 500'); has(await ask('error 429', 20000), 'second time', 'after a 429'); });
   test('a refused key is explained without showing it', async () => { await ask('error key'); has(text('note-error'), 'did not accept the key', 'note'); hasNot(document.body.innerHTML, KEY, 'page'); hasNot(JSON.stringify((await session())), KEY, 'saved session'); });
 
@@ -188,6 +207,9 @@
   test('on paid services no more than the ceiling is loaded', async () => { await fresh(); await on('mock/coder', 'openrouter'); await mode('accept'); for (let i = 0; i < 8; i++) await ask('big file'); await level('aggressive'); await tab('context'); const pick = one('ceiling'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(pick, '25000'); pick.dispatchEvent(new Event('change', { bubbles: true })); await wait(300); await click('reload-context'); await wait(400); await ask('hello'); const size = system(await lastRequest()).length; ok(size > 20_000 && size < 130_000, `${size} characters`); await level('off'); await mode('ask'); });
   test('a machine that is off hands over to the next model on your list', async () => {
     await fresh(); await level('off'); await on('mock/coder', 'mini'); await tab('context'); await click('fallback-pick'); await type('model-search', 'mock/coder openrouter'); await until(() => all('model-option').length === 1, 'the model'); await click('model-option'); await ask('remember QUINCE'); await post('/set', { off: true }); has(await ask('recall'), 'QUINCE', 'it has everything'); await post('/set', { off: false }); has(text('note-quiet'), 'cannot be reached right now', 'said so'); has(text('pill-model'), 'Mock Coder', 'the next model'); await click('fallback-off');
+  });
+  test('the next model on the list gets no half reply of the one that is gone', async () => {
+    await fresh(); await level('off'); await on('mock/coder', 'openrouter'); await tab('context'); await click('fallback-pick'); await type('model-search', 'mock/thinker home'); await until(() => all('model-option').length === 1, 'the model'); await click('model-option'); await ask('remember QUINCE'); await drops('hard', 99); await quickly(() => ask('recall')); has(text('note-quiet'), 'Mock Thinker carries on', 'said so'); has(text('assistant-message'), 'QUINCE', 'with everything'); const sent = JSON.stringify((await lastRequest()).body.messages); hasNot(sent, 'Half of', 'but nothing that was cut off'); hasNot(text('transcript'), 'Half of', 'here neither'); await drops('hard', 0); await click('fallback-off'); await model('mock/coder', 'openrouter');
   });
   test('a stronger model can get the results first, and look up every step', async () => {
     await fresh(); await level('off'); await mode('accept'); await on('mock/coder', 'home'); await tab('context'); await click('takeover-results'); await ask('write file'); await ask('look around'); ok(!(await lastRequest()).body.tools.some((t) => t.function.name === 'look_back'), 'a weaker model has every step, so it needs no log');
@@ -225,7 +247,7 @@
   });
   test('when nobody can go on, a goal waits until somebody can', async () => {
     await fresh(); await level('off'); await mode('accept'); await model('mock/coder', 'openrouter'); await post('/set', { broke: { 'mock/coder': 99 } }); await say('/goal grow the file'); has(await until(() => /Trying again at/.test(text('working')) && text('working'), 'the wait'), 'or as soon as you write something', 'how to end it'); has(notes(), 'OpenRouter has nothing left right now, and nobody else can take over', 'why'); await model('mock/thinker', 'openrouter'); await idle(); has(text('note-goal'), 'by Mock Thinker', 'another model goes on at once');
-    await fresh(); await mode('accept'); await model('mock/coder', 'openrouter'); await post('/set', { broke: { 'mock/coder': 3 } }); hurry = true; try { await goal('grow the file'); } finally { hurry = false; } has(text('note-goal'), 'by Mock Coder', 'and it goes on by itself when the service is back'); same(all('note-quiet').length, 1, 'said once, not at every try');
+    await fresh(); await mode('accept'); await model('mock/coder', 'openrouter'); await post('/set', { broke: { 'mock/coder': 3 } }); await quickly(() => goal('grow the file')); has(text('note-goal'), 'by Mock Coder', 'and it goes on by itself when the service is back'); same(all('note-quiet').length, 1, 'said once, not at every try');
   });
   test('a goal set during work comes next, and going back brings it back into the box', async () => {
     await fresh(); await level('off'); await mode('accept'); const held = keepBack((b) => b.includes('hello')); await say('hello'); await until(() => held.seen(), 'the request'); await say('/goal grow the file'); has(text('queue'), 'Next goal: grow the file', 'queued'); ok(!one('goal'), 'not the goal yet'); held.release(); await until(() => one('note-goal'), 'the goal to be reached'); await idle();

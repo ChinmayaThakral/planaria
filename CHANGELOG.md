@@ -18,6 +18,8 @@ sessions along.
   can lead a team and be on one.
 - **Another main model in the middle of the work**, also while a coding agent is busy: it finishes its
   step, and the new one goes on from there.
+- **A lost connection does not end the work.** A reply that breaks off is asked for again, also after the
+  computer slept, and nothing of the half one stays or is handed on.
 - **Safe in several windows.** One conversation can be open in two tabs, or in the app and a browser. One
   works, the others look on, and each finds what was said in the other one.
 - Commands written for PowerShell or cmd are looked at for risks as well, on every system.
@@ -26,6 +28,7 @@ Fixed:
 
 - With "Results first", a coding agent was told that every step is in a log, but the log held only the first
   one. It holds all of them now, and long ones can be read to the last character.
+- A reply that was cut off without an error message counted as finished.
 - With two tabs open, the one that saved last could write over messages, typed text and keys of the other.
 - Pictures of a waiting message were lost after Stop, and attached ones after a look at another session.
 - A model that was picked during a turn was ignored when the stronger one could not step in.

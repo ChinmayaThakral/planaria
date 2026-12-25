@@ -3,6 +3,7 @@
 import { conversation, lookBack } from '../lib/context.js';
 import { fromFolder, isElsewhere } from '../lib/glob.js';
 import { goalSaid, goalSteps } from '../lib/goal.js';
+import { patience } from '../lib/models.js';
 import { drivePath, isSystemFolder, oddName, shortName } from '../lib/server/windows.js';
 import { changedBy, dealOut, endTeam, laneNames, partText, teamBlock, teamReport } from '../lib/team.js';
 import { INSTALL_HINT, cleanPath, commandRisks } from '../lib/tools.js';
@@ -146,6 +147,26 @@ same('page by page it is the same, word for word', readOn({ from: 1, to: 99 }), 
 same('also with words', readOn({ find: 'OUT' }), whole);
 same('one step', lookBack(log, { from: 3 }).startsWith('### Step 3\nbegin3 '), true);
 same('the newest', lookBack(log).startsWith('### Step 8\nbegin8 '), true);
+
+// ---------- how long a silent model is given ----------
+
+function givenUp({ far, every, heardAt = null, sleepAt = null, slept = 0 }) { // after how many seconds awake
+  const wait = patience(far, 0);
+  let now = 0;
+  for (let awake = every; awake < 7200; awake += every) {
+    now += every * 1000;
+    if (sleepAt !== null && awake >= sleepAt) { now += slept * 1000; sleepAt = null; }
+    if (heardAt !== null && awake >= heardAt) { wait.heard(); heardAt = null; }
+    if (wait.isOver(now)) return awake;
+  }
+  return 'never';
+}
+same('nothing at all', givenUp({ far: true, every: 2 }), 900);
+same('silent after the first words', givenUp({ far: true, every: 2, heardAt: 10 }), 248);
+same('in a hidden tab, which is slow', givenUp({ far: true, every: 60, heardAt: 60 }), 240);
+same('a service, after this computer slept', givenUp({ far: true, every: 2, heardAt: 2, sleepAt: 10, slept: 3600 }), 30);
+same('a model on this computer, which slept too', givenUp({ far: false, every: 2, sleepAt: 10, slept: 36_000 }), 902);
+same('it slept, and the words go on', givenUp({ far: true, every: 2, sleepAt: 10, slept: 3600, heardAt: 20 }), 258);
 
 console.log(wrong.length ? `${wrong.length} of ${done} rules are wrong:\n  ${wrong.join('\n  ')}` : `${done} rules are right`);
 process.exit(wrong.length ? 1 : 0);

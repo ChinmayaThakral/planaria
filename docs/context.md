@@ -39,7 +39,7 @@ The following are in the Context tab. When one of them speaks up, a quiet line i
 - **When your model gets stuck**, a stronger one finishes that request, and with your next message yours is back. Stuck means: three edits or four runs failed in a row, the same call came back with the same result four times, it gave up while its last test still failed, or it was asked for a change and only described one. These are counted. No model judges another.
 - **Or it starts over.** With *Let it start over* switched on, the changes of the stuck attempt are taken back first. You still see the attempt, but no model gets it any more. The stronger one begins with your request and the files as they were. In The Handoff Tax this was the best way up: 79.2% solved, against 69.2% when every step came along.
 - **Second look.** After a request that changed something, the stronger model compares the work with what you asked for, runs it and fixes what is wrong. This costs one round of the stronger model each time.
-- **When a model is not available**, because a plan has run out, a machine is off or a service is overloaded, the first model on your list that works carries on. Without a list the work stops and says so.
+- **When a model is not available**, because a plan has run out, a machine is off or a service is overloaded, the first model on your list that works carries on. Without a list the work stops and says so. If only the connection was lost, the same model is asked again first, for about a minute. Half a reply is thrown away and never handed on.
 
 ## How much is loaded
 
