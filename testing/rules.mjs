@@ -1,9 +1,11 @@
 // The rules for paths and commands, without a browser and in a moment:   npm run check
 // They are the same on every system, so what Windows needs is checked on a Mac as well.
 import { conversation, lookBack } from '../lib/context.js';
-import { fromFolder, isElsewhere } from '../lib/glob.js';
+import { fromFolder, globMatcher, inGitDir, isElsewhere, isSecretPath } from '../lib/glob.js';
 import { goalSaid, goalSteps } from '../lib/goal.js';
 import { patience } from '../lib/models.js';
+import { guard } from '../lib/server/local.js';
+import { addressKind } from '../lib/server/web.js';
 import { drivePath, isSystemFolder, oddName, shortName } from '../lib/server/windows.js';
 import { changedBy, dealOut, endTeam, laneNames, partText, teamBlock, teamReport } from '../lib/team.js';
 import { INSTALL_HINT, cleanPath, commandRisks } from '../lib/tools.js';
@@ -26,6 +28,59 @@ for (const [given, folder, want] of [
 ]) same(`${given} in ${folder}`, tried(() => cleanPath(given, folder)), want ?? `refused: ${given} is outside the project folder.`);
 same('a step of an agent inside', fromFolder('C:\\Work\\app\\src\\a.js', WIN), 'src/a.js');
 same('a step of an agent outside', isElsewhere(fromFolder('D:\\other\\a.js', WIN), WIN), true);
+
+// ---------- who may talk to the local server ----------
+
+const OWN = { host: 'localhost:8766', 'x-planaria': '1', 'content-type': 'application/json' };
+const asked = (more) => { const h = new Headers(OWN); for (const [k, v] of Object.entries(more)) if (v === null) h.delete(k); else h.set(k, v); return guard(h); };
+for (const more of [{}, { origin: 'http://localhost:8766' }, { host: '127.0.0.1:8766', origin: 'http://127.0.0.1:8766' }, { host: '[::1]:8766' }, { host: 'LOCALHOST:8766', origin: 'http://localhost:8766' }, { 'sec-fetch-site': 'same-origin' }, { 'content-type': 'application/json; charset=utf-8' }, { 'x-forwarded-for': '127.0.0.1', 'x-forwarded-host': 'localhost:8766' }, { 'x-forwarded-for': '::ffff:127.0.0.1' }]) same(`let in: ${JSON.stringify(more)}`, asked(more), null);
+for (const [why, list] of Object.entries({
+  host: ['evil.com', 'evil.com:8766', 'localhost.evil.com:8766', 'localhost@evil.com', '', '0.0.0.0:8766', '192.168.1.5:8766', 'localhost:8766:80', 'localhost evil.com', 'localhost, evil.com', '127.0.0.1.evil.com', '[::]:8766', 'localhost:', '2130706433'].map((host) => ({ host })),
+  origin: ['https://evil.com', 'http://localhost:3000', 'null', '', 'https://localhost:8766', 'http://localhost:8766.evil.com', 'http://127.0.0.1:8766', 'http://localhost', 'file://', 'http://localhost:8766/'].map((origin) => ({ origin })),
+  site: ['cross-site', 'same-site', 'none', ''].map((site) => ({ 'sec-fetch-site': site })),
+  header: [null, '', '0', 'true', '1, 1'].map((v) => ({ 'x-planaria': v })),
+  'content-type': [null, '', 'text/plain', 'text/plain; application/json', 'application/x-www-form-urlencoded', 'multipart/form-data; boundary=x', 'application/jsonp', 'application/json-seq'].map((v) => ({ 'content-type': v })),
+  forwarded: [{ 'x-forwarded-for': '203.0.113.9' }, { 'x-forwarded-for': '127.0.0.1, 10.0.0.4' }, { 'x-forwarded-for': 'localhost' }, { 'x-forwarded-host': 'evil.com' }, { 'x-forwarded-host': 'localhost, evil.com' }, { forwarded: 'for=1.2.3.4' }, { via: '1.1 proxy' }, { 'cf-connecting-ip': '127.0.0.1' }, { 'x-real-ip': '127.0.0.1' }, { 'tailscale-user-login': 'a' }],
+})) for (const more of list) same(`refused for its ${why}: ${JSON.stringify(more)}`, asked(more), why);
+
+// ---------- addresses that a web page must not lead to ----------
+
+for (const ip of ['127.0.0.1', '127.9.9.9', '::1', '[::1]', '::ffff:127.0.0.1', '::ffff:7f00:1', '::127.0.0.1', '0:0:0:0:0:0:0:1']) same(`${ip} is this computer`, addressKind(ip), 'loopback');
+for (const ip of ['0.0.0.0', '10.1.2.3', '172.16.0.1', '172.31.255.255', '192.168.0.1', '169.254.169.254', '100.64.0.1', '224.0.0.1', '255.255.255.255', '::', 'fe80::1', 'fe80::1%en0', 'fd00::1', 'ff02::1', '::ffff:10.0.0.1', '::ffff:a9fe:a9fe', '64:ff9b::7f00:1', '2002:7f00:1::']) same(`${ip} is private`, addressKind(ip), 'private');
+for (const ip of ['8.8.8.8', '172.32.0.1', '192.169.0.1', '100.128.0.1', '2606:4700::1111', '::ffff:8.8.8.8']) same(`${ip} is public`, addressKind(ip), 'public');
+for (const ip of ['', 'localhost', '2130706433', '0x7f.1', '127.1', '1.2.3.4.5', '127.0.0.1:80', '１27.0.0.1']) same(`${ip} is no address`, addressKind(ip), 'invalid');
+
+// ---------- files that need care ----------
+
+for (const p of ['.git/config', '.git', 'a/.git/hooks/x', '.GIT/config', '.Git\\hooks', '.g\u200cit/config', '.git\u200b/x', '\ufeff.git/x']) same(`${JSON.stringify(p)} is in .git`, inGitDir(p), true);
+for (const p of ['.gitignore', 'git/config', '.github/x', 'a.git/x', '.gitx/x']) same(`${p} is not in .git`, inGitDir(p), false);
+for (const p of ['.env', 'a/.env.local', '.ENV', 'id_rsa', 'x/id_ed25519.pub', 'server.pem', '.npmrc', '.e\u200bnv']) same(`${JSON.stringify(p)} may hold keys`, isSecretPath(p), true);
+for (const p of ['.env.example', 'env.js', 'keys.js', 'src/environment.ts']) same(`${p} is an ordinary file`, isSecretPath(p), false);
+
+// ---------- file patterns ----------
+
+for (const [pattern, yes, no] of [
+  ['*.js', ['a.js', 'src/deep/a.js', 'A.JS', '.js'], ['a.jsx', 'a.js/b', 'js']],
+  ['package.json', ['package.json', 'x/package.json'], ['package.json5', 'xpackage.json']],
+  ['src/*.js', ['src/a.js'], ['src/a/b.js', 'a.js', 'x/src/a.js']],
+  ['./src/**', ['src/a.js', 'src/a/b/c'], ['src', 'xsrc/a']],
+  ['/src/**/*.js', ['src/a.js', 'src/a/b/c.js'], ['a.js']],
+  ['**/test/**', ['test/a', 'x/test/a/b'], ['tests/a', 'test']],
+  ['a?c', ['abc', 'x/a c'], ['ac', 'a/c', 'abbc']],
+  ['a\u{1f331}?.txt', ['a\u{1f331}\u{1f331}.txt'], ['a\u{1f331}.txt']],
+  ['[ab]*.txt', ['a.txt', 'Bx.txt'], ['c.txt']],
+  ['[!ab]*.txt', ['c.txt'], ['a.txt']],
+  ['x[/]y', [], ['x/y']],
+  ['*.{js,ts}', ['a.js', 'b/a.ts'], ['a.{js,ts}', 'a.css']],
+  ['{src,lib/{a,b}}/*.js', ['src/x.js', 'lib/a/x.js', 'lib/b/x.js'], ['lib/x.js', 'lib/c/x.js']],
+  ['{*.md,docs/**}', ['a.md', 'docs/x/y.png'], ['x/a.md']],
+  ['a{b', ['a{b'], ['ab']],
+  ['a}b,c', ['a}b,c'], ['ab']],
+  ['a+(b)$.[c', ['a+(b)$.[c'], ['ab.c']],
+  ['caf\u00e9*', ['cafe\u0301.txt'], ['cafe.txt']],
+]) { const m = globMatcher(pattern); same(`${pattern} fits`, yes.filter((f) => !m.test(f)), []); same(`${pattern} does not fit`, no.filter((f) => m.test(f)), []); }
+for (const [pattern, name] of [['*a*a*a*a*a*a*a*a*a*a*a*ab', `${'a'.repeat(200)}.txt`], [`${'**/'.repeat(40)}nope`, `${'d/'.repeat(100)}z`], ['**a**a**a**a**a**a**a**ab', 'a'.repeat(200)], [`${'*?'.repeat(140)}b`, 'a'.repeat(250)]]) { const from = performance.now(); same(`${pattern.slice(0, 20)} does not fit`, globMatcher(pattern).test(name), false); same(`${pattern.slice(0, 20)} is quick`, performance.now() - from < 400, true); }
+for (const pattern of ['[z-a]', `${'{a,b}'.repeat(12)}`, 'x'.repeat(301)]) same(`${pattern.slice(0, 20)} is refused`, /^refused: That pattern (is not valid|has too many parts|is too long)\.$/.test(tried(() => globMatcher(pattern))), true);
 
 // ---------- names that mean something else on Windows ----------
 
