@@ -1,8 +1,8 @@
 // The house rules, run as a command:   npm run check
 // No em or en dashes, curly quotes or emoji, no filler phrases, no attribution lines and no decorated comment banners,
 // in any file git knows or would add. Links between files have to lead somewhere, nothing in the docs may still wait to be
-// filled in, and the version is the same everywhere. The forbidden characters are kept as numbers, so this file passes its
-// own check.
+// filled in, and the version is the same everywhere. Only lib/server/system.js asks which system this is, and it says why.
+// The forbidden characters are kept as numbers, so this file passes its own check.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -12,6 +12,7 @@ const SELF = 'scripts/check-conventions.mjs'; // holds the phrases by definition
 const CHARS = { 0x2014: 'em dash', 0x2013: 'en dash', 0x2018: 'curly quote', 0x2019: 'curly quote', 0x201c: 'curly quote', 0x201d: 'curly quote' };
 const EMOJI = [[0x1f300, 0x1faff], [0x2600, 0x27bf], [0x2b00, 0x2bff], [0xfe0f, 0xfe0f]];
 const PHRASES = ['it is worth noting', 'seamlessly', 'robust and scalable', 'delve into', 'game changing', 'game-changing', 'unlock the power of', 'cutting edge', 'cutting-edge', 'blazingly fast', 'supercharge', 'generated with', 'co-authored-by:'];
+const SYSTEM = /\bprocess\.(platform|arch)\b|\bos\.(platform|arch|type|machine)\(/;
 const BANNER = /^\s*(?:#|\/\/|\/\*|\*|<!--)?\s*([=#*])\1{4,}\s*(?:\*\/|-->)?\s*$/;
 
 const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: root }).toString().split('\n').filter(Boolean);
@@ -30,6 +31,7 @@ for (const file of new Set(files)) {
     if (file === SELF) return;
     for (const p of PHRASES) if (line.toLowerCase().includes(p)) found.push(`${file}:${i + 1}: "${p}"`);
     if (BANNER.test(line)) found.push(`${file}:${i + 1}: decorated banner`);
+    if (/^(app|components|lib)\//.test(file) && file !== 'lib/server/system.js' && SYSTEM.test(line)) found.push(`${file}:${i + 1}: asks for the system in a way that the build answers, see lib/server/system.js`);
     if (!file.endsWith('.md')) return;
     if (line.includes('{{')) found.push(`${file}:${i + 1}: something still has to be filled in`);
     for (const [, a, b] of line.matchAll(/\]\(([^)\s]+)\)|(?:src|srcset|href)="([^"]+)"/g)) {

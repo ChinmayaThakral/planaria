@@ -32,7 +32,7 @@ const nextConfig = {
   ...(process.env.PLANARIA_PACKAGE && {
     output: 'standalone',
     distDir: '.next-package',
-    outputFileTracingExcludes: { '*': ['.git/**', ...['@img', 'sharp', '@next/swc*', 'typescript', 'caniuse-lite'].map((name) => `node_modules/${name}/**`)] },
+    outputFileTracingExcludes: { '*': ['.git/**', 'release/**', ...['@img', 'sharp', '@next/swc*', 'typescript', 'caniuse-lite'].map((name) => `node_modules/${name}/**`)] },
   }),
   reactStrictMode: true,
   poweredByHeader: false,
