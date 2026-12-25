@@ -429,7 +429,17 @@
     const pre = await probe({ Origin: 'https://evil.example', 'Access-Control-Request-Method': 'POST' }, { method: 'OPTIONS' }); same(pre.status, 403, 'preflight'); same(pre.cors, null, 'no CORS answer');
   });
   test('no request ever broke the rules of a real service', async () => { const bad = (await log()).filter((e) => e.problem); same(bad.length, 0, bad.map((e) => e.problem).join('; ')); });
-  test('resetting deletes everything', async () => { await click('open-settings'); await click('reset'); await click('confirm-yes'); await until(() => one('no-key-notice'), 'a fresh start'); await wait(600); hasNot(JSON.stringify(localStorage), KEY, 'key'); same(localStorage.getItem('planaria:bench'), null, 'bench results'); same((await stored('items')).length, 0, 'messages'); same((await (await local({ op: 'copies', what: 'list' })).json()).list.length, 0, 'copies'); same(all('session-row').length, 1, 'sessions'); });
+  const keys = () => localStorage.getItem('planaria:providers') || '';
+  test('a tab writes nothing back when everything is deleted in another one', async () => {
+    await fresh(); has(keys(), KEY, 'the key before'); const other = new BroadcastChannel('planaria'); other.postMessage({ reset: 'begin' }); await wait(200); other.close();
+    localStorage.removeItem('planaria:providers'); await type('composer-input', 'a draft'); await wait(700); same(keys(), '', 'nothing is saved any more');
+  });
+  reload('that tab opens again');
+  test('not even when it closes', async () => { hasNot(keys(), KEY, 'keys'); await click('open-settings'); await type('key-input-openrouter', KEY); await click('key-save-openrouter'); await until(() => keys().includes(KEY), 'a key for the last test'); await press('Escape'); });
+  test('resetting deletes everything, also what is being saved at that moment', async () => {
+    const late = keepBack((body) => /"what":"save"/.test(body)); await fresh(); await model('mock/coder', 'openrouter'); await ask('hello'); await until(() => late.seen(), 'a copy on its way', 20000);
+    await click('open-settings'); await click('reset'); await click('confirm-yes'); await wait(300); late.release(); await until(() => one('no-key-notice'), 'a fresh start'); await wait(600); hasNot(JSON.stringify(localStorage), KEY, 'key'); same(localStorage.getItem('planaria:bench'), null, 'bench results'); same((await stored('items')).length, 0, 'messages'); same((await (await local({ op: 'copies', what: 'list' })).json()).list.length, 0, 'copies'); same(all('session-row').length, 1, 'sessions');
+  });
   test('nothing tried to leave this computer, and the page had no errors', async () => { same(outside.length, 0, `outside calls: ${outside.join(', ')}`); same(errors.length, 0, errors.join('; ')); });
 
   // ---------- running ----------
