@@ -4,7 +4,7 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 1.0, the way sessions are stored may still change; if it does, the release says so and brings old
 sessions along.
 
-## 0.1.0, 2026-12-24
+## 0.1.0, 2026-12-25
 
 The first public release.
 
