@@ -12,6 +12,7 @@ import { get } from 'node:http';
 import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { theCommand } from './command.mjs';
 import { twoWindows } from './two.mjs';
 
 const here = import.meta.dirname;
@@ -85,6 +86,7 @@ if (!process.argv[2] || /two windows/i.test(process.argv[2])) {
   await twoWindows(browser, check, watch, port);
 }
 if (!process.argv[2] || /pass/i.test(process.argv[2])) await withPass();
+if (packaged && !program && (!process.argv[2] || /command:/i.test(process.argv[2]))) await theCommand(check);
 await browser.close();
 if (!result?.done) console.log(`The tests did not finish. Last one: ${result?.current}`);
 if (problems.length) console.log(`Page errors:\n${problems.join('\n')}`);

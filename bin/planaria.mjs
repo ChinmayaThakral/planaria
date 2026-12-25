@@ -10,11 +10,13 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const PORT = 8766;
+const TESTING = process.env.PLANARIA_TESTING === '1'; // set by the tests only: another port, and no browser opens
+const PORT = (TESTING && Number(process.env.PLANARIA_PORT)) || 8766;
 const URL_ = `http://localhost:${PORT}`;
 const USAGE = `planaria [folder]      open a folder (without one: just open the app)
 planaria -w [folder]   the same, in a window of its own (Chrome, Edge or Brave)
 planaria stop          stop the server and everything it started
+planaria restart       stop it and start it again
 planaria status        is it running?
 planaria log           show the last lines the server wrote`;
 
@@ -45,6 +47,7 @@ function ours() {
 }
 // Not with fetch: on a Mac, some versions of Node end the whole program when a server hangs up right after the
 // connection, for example while it stops (github.com/nodejs/undici/issues/5544).
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 const answers = (url = URL_) => new Promise((resolve) => {
   get(`${url}/`, { timeout: 2000 }, (res) => { res.destroy(); resolve(true); }).on('timeout', function late() { this.destroy(); }).on('error', () => resolve(false));
 });
@@ -96,16 +99,34 @@ async function start() {
   fail('the server did not answer. See: planaria log');
 }
 
+// It is over when the server is really gone, because the next one needs its port.
+async function stop(pid) {
+  process.kill(pid);
+  rmSync(PID, { force: true });
+  for (let i = 0; i < 100 && alive(pid); i++) await sleep(50);
+  if (alive(pid)) process.kill(pid, 'SIGKILL');
+}
+const ask = (op) => fetch(`${URL_}/api/local`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Planaria': '1', 'X-Planaria-Pass': read(PASS) }, body: JSON.stringify({ op }) }).then((r) => r.json()).catch(() => ({}));
+// After an update the old server is still there, without the files it came with, so its pages would be broken. When no
+// command and no agent is at work in it, this one takes its place.
+async function takeOver(pid) {
+  const { busy } = await ask('procs');
+  if (busy !== 0) { console.log('Another version is still running and may be at work. To switch to this one: planaria restart'); return; }
+  await stop(pid);
+  await start();
+  console.log('Another version was still running. This one has taken its place.');
+}
+
 // The browser gets a code that works once, not the pass itself, because other programs can see the address.
 async function address(folder) {
-  const headers = { 'Content-Type': 'application/json', 'X-Planaria': '1', 'X-Planaria-Pass': read(PASS) };
-  const { code } = await fetch(`${URL_}/api/local`, { method: 'POST', headers, body: JSON.stringify({ op: 'code' }) }).then((r) => r.json(), () => ({}));
+  const { code } = await ask('code');
   // The app asks before it opens the folder, because a link on a website could look the same.
   const parts = [code && `code=${code}`, folder && `folder=${encodeURIComponent(WINDOWS ? folder.replaceAll('\\', '/') : folder)}`].filter(Boolean);
   return `${URL_}/${parts.length ? `#${parts.join('&')}` : ''}`;
 }
 
 function open(url, window) {
+  if (TESTING) { console.log(`Open ${url}`); return true; }
   const run = (command, ...args) => spawnSync(command, args, { stdio: 'ignore' }).status === 0;
   if (process.platform === 'darwin') {
     if (window) {
@@ -127,6 +148,11 @@ function open(url, window) {
   return false;
 }
 
+// Something else on this port would look like the app to your browser, so it is never opened.
+async function free() {
+  if (await answers() || await answers(`http://127.0.0.1:${PORT}`)) fail(`port ${PORT} is already used by something this command did not start. Close that first.`);
+}
+
 const args = process.argv.slice(2);
 const [major, minor] = process.versions.node.split('.').map(Number);
 if (major < 20 || (major === 20 && minor < 9)) fail(`this needs Node.js 20.9 or newer, and you have ${process.version}`);
@@ -137,17 +163,21 @@ const pid = ours();
 if (['-h', '--help', 'help'].includes(args[0])) console.log(USAGE);
 else if (['-v', '--version'].includes(args[0])) console.log(JSON.parse(read(inApp('package.json'))).version);
 else if (args[0] === 'stop') {
-  if (pid) { process.kill(pid); rmSync(PID, { force: true }); }
+  if (pid) await stop(pid);
   console.log(pid ? 'Stopped.' : 'It was not running.');
+} else if (args[0] === 'restart') {
+  if (pid) await stop(pid);
+  await free();
+  await start();
+  console.log(`Running at ${URL_}`);
 } else if (args[0] === 'status') console.log(pid && await answers() ? `Running at ${URL_}` : 'Not running.');
 else if (args[0] === 'log') console.log(tail(40) || 'Nothing logged yet.');
 else if (args[0]?.startsWith('-')) { console.error(USAGE); process.exit(2); } else {
   const folder = args[0] && statSync(args[0], { throwIfNoEntry: false })?.isDirectory() ? realpathSync(args[0]) : '';
   if (args[0] && !folder) fail(`${args[0]} is not a folder`);
   if (!pid) {
-    // Something else on this port would look like the app to your browser, so it is never opened.
-    if (await answers() || await answers(`http://127.0.0.1:${PORT}`)) fail(`port ${PORT} is already used by something this command did not start. Close that first.`);
+    await free();
     await start();
-  } else if (read(PID).split('\n')[1] !== version()) console.log('Another version is running. To switch to this one: planaria stop, then start it again.');
+  } else if (read(PID).split('\n')[1] !== version()) await takeOver(pid);
   open(await address(folder), window);
 }

@@ -27,6 +27,9 @@ sessions along.
   works, the others look on, and each finds what was said in the other one.
 - Commands written for PowerShell or cmd are looked at for risks as well, on every system.
 
+- After an update, `planaria .` starts the new version by itself when nothing is at work in the old one, and
+  `planaria restart` does it at once.
+
 Fixed:
 
 - With "Results first", a coding agent was told that every step is in a log, but the log held only the first

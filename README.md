@@ -134,8 +134,8 @@ every year.
   Control is on, there is no such button, and Windows lets no unsigned app in. Use the command then.
 
 On Windows, commands run in the bash of [Git for Windows](https://git-scm.com/downloads/win), so install
-that too. For a newer version, look into the **Help** menu now and then and install it over the old one.
-Your sessions stay.
+that too. For a newer version, look into the **Help** menu now and then, quit the app and install the new
+one over it. Your sessions stay.
 
 ### From the terminal
 
@@ -149,7 +149,7 @@ planaria .
 ```
 
 That is all. Nothing else is installed or built. The same first line brings you a newer version
-later. To try it without installing:
+later, and the next `planaria .` starts it. To try it without installing:
 
 ```bash
 npx https://github.com/ChinmayaThakral/planaria/releases/latest/download/planaria.tgz .
