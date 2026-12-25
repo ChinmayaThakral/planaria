@@ -108,7 +108,10 @@ export async function twoWindows(browser, check, watch, port) {
   await test('two windows: a window that closes in the middle of its work gives the conversation back', async () => {
     await a.say('slow');
     await b.at('elsewhere').waitFor();
-    await b.until(async () => /word12 /.test((await b.said()).slice(-400)), 'a part of the reply');
+    const words = async () => (await b.said()).match(/word\d+/g)?.length || 0;
+    const before = await words();
+    await b.until(async () => await words() > before + 8, 'a part of the reply');
+    const seen = await words();
     await a.page.close();
     await b.idle();
     await b.at('stopped-label').last().waitFor();
@@ -116,7 +119,7 @@ export async function twoWindows(browser, check, watch, port) {
     const all = await b.said();
     a = await open();
     await a.until(async () => (await a.said()).includes('APPLE'), 'the conversation');
-    return count(all, 'word12 ') >= 2 && /APPLE[^]*APPLE/.test(all);
+    return (all.match(/word\d+/g)?.length || 0) >= seen && /APPLE[^]*APPLE/.test(all); // nothing that was there already is lost
   });
   await test('two windows: a question is answered where the work is done', async () => {
     await a.say('write file');
