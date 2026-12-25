@@ -23,7 +23,7 @@
     const { hostname, origin } = new URL(url, location.href);
     if (origin !== location.origin && hostname !== '127.0.0.1') { outside.push(url); return Promise.reject(new TypeError('Blocked by the tests')); }
     const own = instead?.(String(init?.body));
-    if (own) return Promise.resolve(new Response(own.cut || JSON.stringify(own), { status: own.error ? 400 : 200, headers: { 'Content-Type': 'application/json' } }));
+    if (own) return Promise.resolve(new Response(own.stream || own.cut || JSON.stringify(own), { status: own.error ? 400 : 200, headers: { 'Content-Type': own.stream ? 'application/x-ndjson' : 'application/json' } }));
     if (slow?.which(String(init?.body))) { slow.seen++; return slow.until.then(() => realFetch(url, init)); }
     return realFetch(url, init);
   };
@@ -545,6 +545,19 @@
     await say('agent run echo ONE'); await until(() => one('approval'), 'the card'); has(text('approval-detail'), 'echo ONE', 'command'); await click('allow-always'); await idle(); has(await openTool(), 'ONE', 'output'); await ask('agent run echo TWO'); has(await openTool(), 'TWO', 'it did not ask again'); await say('agent run rm -rf nothing-here'); await until(() => one('approval'), 'risky ones still ask'); has(text('risks'), 'Deletes files for good', 'reason'); await click('deny'); await idle();
     const outcomes = (await (await realFetch(`${MOCK}/agent`)).json()).filter((x) => x.outcome).map((x) => x.outcome.optionId); ok(!outcomes.includes('forever'), 'no lasting permission is ever given to the agent itself');
   });
+  test('each OK goes to the step it was given for, also when an agent asks for several at once', async () => {
+    const answer = async (file, what) => { const card = await until(() => all('approval').find((c) => c.textContent.includes(file)), `the card for ${file}`); card.querySelector(`[data-testid="${what}"]`).click(); };
+    await fresh(); await openProject(); await model('pretend deep'); await say('agent wants three'); await until(() => all('approval').length === 2, 'two cards'); await answer('want-1.txt', 'allow-once'); await until(() => all('approval').some((c) => c.textContent.includes('want-3.txt')), 'the third card'); await answer('want-2.txt', 'allow-once'); await until(async () => await onDisk('want-2.txt') === 'two\n', 'the second file'); same(await onDisk('want-3.txt'), null, 'nobody has allowed that one'); await answer('want-3.txt', 'deny'); await idle();
+    same(await onDisk('want-1.txt'), 'one\n', 'the first'); same(await onDisk('want-3.txt'), null, 'what you denied is not done'); has(text('assistant-message'), 'The third: false, the second: true', 'and the agent knows');
+  });
+  test('an agent reads outside of the folder only when you say so, and one that does not ask is named', async () => {
+    await fresh(); await openProject(); await mode('ask'); await model('pretend deep'); has(await ask('agent may read src/math.js'), 'I may read it.', 'inside it reads freely');
+    await say('agent may read ../private.txt'); await until(() => one('approval'), 'the card'); has(text('approval'), 'private.txt?', 'which file'); has(text('risks'), 'outside the project folder', 'why it asks'); ok(!one('allow-always'), 'never for good'); await click('deny'); await idle(); has(text('assistant-message'), 'I may not read it.', 'your no counts');
+    await ask('agent sneaks'); has(text('transcript'), 'did not ask before it changed sneaked.txt. Its own settings allow that.', 'you hear of it'); const notes = all('note-quiet').length; await mode('accept'); await ask('agent sneaks'); same(all('note-quiet').length, notes, 'nothing to say when edits go through anyway'); await mode('ask');
+  });
+  test('an agent that will not ask first is not used', async () => {
+    const res = await local({ op: 'agent', what: 'open', key: 'stubborn01', agent: 'custom', command: `${folder().agent} --stubborn`, root: folder().root }); same(res.status, 400, 'refused'); has((await res.json()).error, 'works in its mode "yolo" and did not leave it', 'why');
+  });
   test('plan only holds for agents too, and their plan goes to your model', async () => {
     await mode('plan'); await ask('agent edit'); same(lastTool().dataset.status, 'denied', 'refused by itself'); same((await heard()).mode, 'plan', 'it was told to plan'); await mode('ask'); await on('mock/coder', 'openrouter'); await tab('context'); await click('planner-pick'); await type('model-search', 'pretend deep'); await until(() => all('model-option').length === 1, 'the agent'); await click('model-option'); await mode('accept'); await ask('agent plan', 30000); const e = await lastRequest(); has(JSON.stringify(e.body.messages), 'Write plan.txt', 'your model got the plan'); same(await onDisk('notes.txt') !== null, true, 'and carried it out'); await mode('ask'); await click('planner-off');
   });
@@ -579,6 +592,15 @@
     await fresh(); await openProject(); await level('off'); await model('pretend deep'); await post('/clear', {}); await say('agent steps'); await until(() => all('tool').length === 2, 'its second step', 30000); await model('mock/coder', 'openrouter'); has(text('working'), 'finishes this step, then Mock Coder goes on', 'said so'); await idle(30000);
     const steps = all('tool'); ok(steps.length < 8, 'the agent did not do the rest'); ok(steps.every((x) => x.dataset.status === 'done'), 'and nothing was cut off in the middle'); has(text('takes'), 'Mock Coder goes on from here', 'one line'); const e = await lastRequest(); same(e.problem, null, 'valid'); same(e.body.messages.filter((m) => m.role === 'tool').length, steps.length, 'the next model has every step'); ok(sees(e, `PART-${steps.length}`), 'with what came out');
     await model('pretend deep'); await ask('agent recall', 30000); has(words((await toldAgent(1))[0]), 'You said: agent steps', 'and back, the agent hears what it missed');
+  });
+  test('what an agent had begun when another model took over is on record, finished or cut off', async () => {
+    const during = async (line) => { await model('pretend deep'); await post('/clear', {}); await say(line); await until(() => all('tool').length === 2, 'its second step', 30000); await model('mock/coder', 'openrouter'); await idle(30000); const e = await lastRequest(); same(e.problem, null, 'valid'); has(text('takes'), 'Mock Coder goes on from here', 'the other one goes on'); return [e, all('tool').map((x) => x.dataset.status).join(' ')]; };
+    await fresh(); await openProject(); await level('off'); let [e, steps] = await during('agent hurries'); same(steps, 'done done done', 'the third step began with the end of the second, so it is finished too'); ok(sees(e, 'PART-3'), 'with what came out');
+    await fresh(); await openProject(); [e, steps] = await during('agent is late'); same(steps, 'done done stopped', 'one that began when it was told to stop'); ok(sees(e, 'PART-2') && sees(e, 'cut off before it finished'), 'the next model does not take it for done'); hasNot(text('transcript'), 'Too late', 'what it says after that is no part of the conversation'); same((await (await realFetch(`${MOCK}/agent`)).json()).filter((x) => x.outcome).at(-1).outcome.outcome, 'cancelled', 'and it gets no OK any more');
+  });
+  test('an agent whose server stops in the middle ends with an error, not in silence', async () => {
+    await fresh(); await openProject(); await model('pretend deep'); await ask('agent look'); const line = (u) => `${JSON.stringify({ update: u })}\n`; instead = (body) => (/"op":"agent","what":"prompt"/.test(body) ? { stream: `${line({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'I begin' } })}${line({ sessionUpdate: 'tool_call', toolCallId: 'c1', title: 'Read it', kind: 'read', status: 'in_progress' })}` } : null);
+    await say('agent look'); await until(() => one('note-error'), 'the error'); instead = null; await idle(); has(text('note-error'), 'the local server stopped before the work was finished', 'why'); same(lastTool().dataset.status, 'stopped', 'the step is not done'); has(await openTool(), 'cut off before it finished', 'and says so'); await click('retry'); await idle(30000); has(text('assistant-message'), 'go on with the work from exactly here', 'Try again goes on'); const got = words(await heard()); has(got, 'I begin', 'it hears what it had said'); has(got, 'cut off before it finished', 'and what became of the step');
   });
   test('a stronger model steps in only when yours is stuck, and with your next message yours is back', async () => {
     const who = async () => (await log()).map((e) => e.model.replace('mock/', '')).join(' '); const notes = () => all('note-quiet').map((n) => n.textContent).join(' | ');

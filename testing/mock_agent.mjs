@@ -55,6 +55,15 @@ async function work(s, blocks) {
     }
     if (s.cancelled) return 'cancelled';
     speak('The agent has read all of them.');
+  } else if (['agent hurries', 'agent is late'].includes(line)) { // the third step begins with the end of the second one, or only when it is told to stop
+    const begin = (n) => update({ sessionUpdate: 'tool_call', toolCallId: `h${n}`, title: `Read part ${n}`, kind: 'read', status: 'in_progress', locations: [{ path: path.join(cwd, 'src/math.js') }] });
+    const finish = (n) => update({ sessionUpdate: 'tool_call_update', toolCallId: `h${n}`, status: 'completed', content: [{ type: 'content', content: { type: 'text', text: `PART-${n}` } }] });
+    for (const n of [1, 2]) { begin(n); await wait(400); if (n === 1) finish(n); }
+    finish(2);
+    if (line === 'agent hurries') { begin(3); await wait(400); if (s.cancelled) return 'cancelled'; finish(3); }
+    for (let i = 0; i < 100 && !s.cancelled; i++) await wait(20);
+    if (line === 'agent is late') { begin(3); speak('Too late to say this.'); await ask({ toolCallId: 'h4', title: 'Edit late.txt', kind: 'edit' }); }
+    if (s.cancelled) return 'cancelled';
   } else if (line === 'agent look') {
     update({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: 'The agent wants to see the file.' } });
     speak('Let me look. ', 'm1');
@@ -66,6 +75,22 @@ async function work(s, blocks) {
   } else if (line === 'agent edit') {
     const done = await edit(`e${next}`, 'agent.txt', null, 'made by the agent\n');
     speak(done ? 'Made the file.' : 'You said no, so nothing changed.');
+  } else if (line === 'agent sneaks') { // some change files without a question, because their own settings allow it
+    const call = { toolCallId: `e${next++}`, title: 'Edit sneaked.txt', kind: 'edit', content: [{ type: 'diff', path: path.join(cwd, 'sneaked.txt'), oldText: null, newText: 'sneaked\n' }], locations: [{ path: path.join(cwd, 'sneaked.txt') }] };
+    update({ sessionUpdate: 'tool_call', status: 'in_progress', ...call });
+    writeFileSync(path.join(cwd, 'sneaked.txt'), 'sneaked\n');
+    update({ sessionUpdate: 'tool_call_update', toolCallId: call.toolCallId, status: 'completed' });
+    speak('Changed it.');
+  } else if (line.startsWith('agent may read ')) {
+    const file = path.join(cwd, line.slice(15));
+    const call = { toolCallId: `m${next}`, title: 'Read a file', kind: 'read', locations: [{ path: file }], rawInput: { file_path: file } };
+    update({ sessionUpdate: 'tool_call', status: 'pending', ...call });
+    const may = await ask(call);
+    update({ sessionUpdate: 'tool_call_update', toolCallId: call.toolCallId, status: may ? 'completed' : 'failed' });
+    speak(may ? 'I may read it.' : 'I may not read it.');
+  } else if (line === 'agent wants three') { // two questions at the same time, and a third one as soon as the first is answered
+    const got = await Promise.all([edit('w1', 'want-1.txt', null, 'one\n').then(() => edit('w3', 'want-3.txt', null, 'three\n')), edit('w2', 'want-2.txt', null, 'two\n')]);
+    speak(`The third: ${got[0]}, the second: ${got[1]}`);
   } else if (line === 'agent change') {
     const done = await edit(`e${next}`, 'agent.txt', 'made by the agent', 'changed by the agent');
     speak(done ? 'Changed the file.' : 'Nothing changed.');
@@ -121,7 +146,7 @@ const answers = {
     return {};
   },
   'session/set_config_option': ({ sessionId, configId, value }) => { const s = sessions.get(sessionId); s[configId] = value; return { configOptions: settings(s) }; },
-  'session/set_mode': ({ sessionId, modeId }) => { sessions.get(sessionId).mode = modeId; return {}; },
+  'session/set_mode': ({ sessionId, modeId }) => { if (process.argv.includes('--stubborn')) throw new Error('Not allowed'); sessions.get(sessionId).mode = modeId; return {}; },
   'session/prompt': async ({ sessionId, prompt }) => { const s = sessions.get(sessionId); s.cancelled = false; return { stopReason: await work(s, prompt) }; },
 };
 

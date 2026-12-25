@@ -6,19 +6,20 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { handover } from '../lib/agents.js';
+import { handover, readStep } from '../lib/agents.js';
 import { conversation, fit, lookBack, measure } from '../lib/context.js';
 import { fromFolder, globMatcher, inGitDir, isElsewhere, isSecretPath } from '../lib/glob.js';
 import { goalSaid, goalSteps } from '../lib/goal.js';
 import { FORMS, patience, toError, toldCalls } from '../lib/models.js';
 import { toResponses } from '../lib/responses.js';
 import { pictureNote } from '../lib/text.js';
+import { askFirst } from '../lib/server/agents.js';
 import { copies } from '../lib/server/copies.js';
 import { bytesOf, guard, textIn } from '../lib/server/local.js';
 import { addressKind } from '../lib/server/web.js';
 import { drivePath, isSystemFolder, oddName, shortName } from '../lib/server/windows.js';
 import { changedBy, dealOut, endTeam, laneNames, partText, teamBlock, teamReport } from '../lib/team.js';
-import { INSTALL_HINT, cleanPath, closeMatch, commandRisks, inStyleOf } from '../lib/tools.js';
+import { INSTALL_HINT, cleanPath, closeMatch, commandRisks, decide, inStyleOf } from '../lib/tools.js';
 
 const wrong = [];
 let done = 0;
@@ -32,6 +33,7 @@ const MAC = '/Users/me/app';
 const WIN = 'C:/Work/app';
 for (const [given, folder, want] of [
   ['src/a.js', MAC, 'src/a.js'], ['./src/a.js', MAC, 'src/a.js'], ['/Users/me/app/src/a.js', MAC, 'src/a.js'], ['/Users/me/app/', MAC, ''], ['a:b.txt', MAC, 'a:b.txt'],
+  ['./~/a.js', MAC, '~/a.js'], ['~backup.js', MAC, '~backup.js'], ['~/a.js', MAC, null], ['~', MAC, null],
   ['/Users/me/app2/a.js', MAC, null], ['../a.js', MAC, null], ['/etc/hosts', MAC, null], ['src/../../a.js', MAC, null],
   ['src\\a.js', WIN, 'src/a.js'], ['C:\\Work\\app\\src\\a.js', WIN, 'src/a.js'], ['c:/work/APP/src/a.js', WIN, 'src/a.js'], ['/c/Work/app/src/a.js', WIN, 'src/a.js'], ['C:/Work/app', WIN, ''],
   ['C:/Work/app2/a.js', WIN, null], ['D:/a.js', WIN, null], ['C:\\Windows\\win.ini', WIN, null], ['..\\a.js', WIN, null], ['/tmp/a.js', WIN, null], ['\\\\server\\share\\a.js', WIN, null],
@@ -39,6 +41,17 @@ for (const [given, folder, want] of [
 ]) same(`${given} in ${folder}`, tried(() => cleanPath(given, folder)), want ?? `refused: ${given} is outside the project folder.`);
 same('a step of an agent inside', fromFolder('C:\\Work\\app\\src\\a.js', WIN), 'src/a.js');
 same('a step of an agent outside', isElsewhere(fromFolder('D:\\other\\a.js', WIN), WIN), true);
+// What an agent asks for: inside the folder it reads freely, and everything that leads out of it waits for you.
+for (const [folder, call, want] of [
+  [MAC, { kind: 'read', locations: [{ path: '/Users/me/app/src/a.js' }] }, 'allow'], [MAC, { kind: 'read', rawInput: { file_path: 'src/a.js' } }, 'allow'], [MAC, { kind: 'read', locations: [{ path: '/Users/me/app' }] }, 'allow'], [MAC, { kind: 'think', title: 'Part of the work' }, 'allow'],
+  [MAC, { kind: 'search', title: 'grep', rawInput: { pattern: '/api/users', path: '/Users/me/app' } }, 'allow'], [MAC, { kind: 'search', title: 'glob', rawInput: { pattern: 'src/**/*.js' } }, 'allow'], [WIN, { kind: 'read', locations: [{ path: 'c:\\work\\app\\a.js' }] }, 'allow'],
+  [MAC, { kind: 'read', locations: [{ path: '/Users/me/Documents/tax.txt' }] }, 'ask'], [MAC, { kind: 'read', rawInput: { file_path: '../other/a.js' } }, 'ask'], [MAC, { kind: 'read', rawInput: { path: '~/Documents/tax.txt' } }, 'ask'], [MAC, { kind: 'read', locations: [{ path: '/Users/me/app/src/../../other/a.js' }] }, 'ask'],
+  [MAC, { kind: 'read', locations: [{ path: '/Users/me/app/a.js' }, { path: '/etc/hosts' }] }, 'ask'], [MAC, { kind: 'search', title: 'grep', rawInput: { pattern: 'salary', path: '/Users/me/Documents' } }, 'ask'], [MAC, { kind: 'search', title: 'glob', rawInput: { pattern: '/Users/me/**/*.pdf' } }, 'ask'],
+  [MAC, { kind: 'read', locations: [{ path: '/Users/me/app/.env' }] }, 'ask'], [MAC, { kind: 'read', title: 'Read something' }, 'ask'], [WIN, { kind: 'read', locations: [{ path: 'D:\\private\\a.txt' }] }, 'ask'], [WIN, { kind: 'read', locations: [{ path: 'C:\\Work\\app2\\a.txt' }] }, 'ask'],
+]) for (const mode of ['ask', 'accept', 'plan']) { const { name, kind, risks } = readStep(call, folder); same(`an agent asks for ${JSON.stringify(call)} in ${folder}, ${mode}`, decide({ mode, allow: { read_file: true, search_files: true, find_files: true }, name, kind, risks }), want); }
+// OpenCode asks for nothing unless it is told to. What else you gave it stays.
+for (const own of [undefined, '', 'not JSON', 'null', '{"permission":"allow"}']) same(`OpenCode has to ask, with ${own}`, JSON.parse(askFirst(own)).permission.edit['*'] + JSON.parse(askFirst(own)).permission.bash['*'], 'askask');
+same('the settings you gave OpenCode stay', JSON.parse(askFirst('{"model":"a/b","permission":{"skill":"deny","bash":"allow"}}')), { model: 'a/b', permission: { skill: 'deny', bash: { '*': 'ask' }, edit: { '*': 'ask' }, external_directory: { '*': 'ask' }, webfetch: 'ask', websearch: 'ask' } });
 
 // ---------- who may talk to the local server ----------
 

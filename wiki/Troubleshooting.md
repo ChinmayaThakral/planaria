@@ -30,7 +30,8 @@ Not here? [Open an issue](https://github.com/ChinmayaThakral/planaria/issues/new
 | It is not found | Install it, then run it once in a terminal. If the app was open meanwhile, close it and open it again |
 | It is not signed in | Open a terminal, run it there and sign in. Planaria never sees that sign-in |
 | The connector could not be downloaded | It comes from npm, so you need a connection. With the command, npm has to be there. It comes with Node.js |
-| It asks nothing and just does things | You have allowed them in its own settings. Look there |
+| *did not ask before it changed* a file | You have allowed that in its own settings. Look there, or choose **Accept edits** here if you want it that way |
+| *works in its mode ... and did not leave it* | In that mode it asks for nothing, so Planaria does not start it. Choose another one in its own settings |
 
 ## The work
 

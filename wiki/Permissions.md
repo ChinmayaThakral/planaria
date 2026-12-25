@@ -30,7 +30,7 @@ Your home folder, the whole disk and the folders of the system cannot be opened 
 
 ## Claude Code, Codex and other agents
 
-They bring their own tools and their own settings. What they ask for, Planaria asks you, with the same cards. What you have allowed them for good in their own settings, they do without asking.
+They bring their own tools and their own settings. What they ask for, Planaria asks you, with the same cards. Only reading inside of your folder needs no OK. What you have allowed them for good in their own settings, they do without asking, and if one changes a file that way, a line in the conversation says so.
 
 A project can bring settings for such agents, and those can start programs. So before an agent works in such a folder for the first time, a card shows you these files and asks whether you trust them. If they change, it asks again.
 
