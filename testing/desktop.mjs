@@ -146,6 +146,14 @@ await test('what is left running ends with the app, and the next start goes on w
   await pill(NAME);
   same(await see('locked').count(), 0, 'locked');
 });
+await test('it closes without a question when Windows shuts down, or an installer needs its files', async () => {
+  await page.evaluate(() => { addEventListener('beforeunload', (e) => e.preventDefault()); }); // as while a reply is written
+  await see('composer-input').click();
+  const pids = [await server(), main];
+  await app.evaluate(({ BrowserWindow }) => { globalThis.answer = 1; BrowserWindow.getAllWindows()[0].emit('session-end', {}); }).catch(() => {}); // it may be gone before it answers
+  await until(() => !pids.some(alive), 'the app and its server to end');
+  await start();
+});
 await test('the server ends too when the app is killed', async () => {
   const pid = await server();
   process.kill(main, 'SIGKILL');

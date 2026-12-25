@@ -113,10 +113,14 @@ jobs:
           for ($i = 0; $i -lt 300 -and -not (Get-NetTCPConnection -LocalPort 8769 -State Listen -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 200 }
           Start-Sleep 3
           "running: $((Get-Process Planaria).Count) processes"
-          $done = Start-Process ".\$env:FILE" '/VERYSILENT', '/TASKS=foldermenu', "/LOG=$env:RUNNER_TEMP\update.log" -Wait -PassThru
+          $log = "$env:RUNNER_TEMP\update.log"
+          $began = Get-Date
+          $setup = Start-Process ".\$env:FILE" '/VERYSILENT', '/TASKS=foldermenu', "/LOG=$log" -PassThru
+          $null = $setup.Handle # or its exit code is not known later
+          $ended = $setup.WaitForExit(120000)
           $left = @(Get-Process Planaria -ErrorAction SilentlyContinue).Count
-          "exit code $($done.ExitCode), $left processes left"
-          if ($done.ExitCode -or $left) { Get-Content "$env:RUNNER_TEMP\update.log" -Tail 60; exit 1 }
+          "ended: $ended after $([int]((Get-Date) - $began).TotalSeconds) s, exit code $($setup.ExitCode), $left processes of the app left"
+          if (-not $ended -or $setup.ExitCode -or $left) { Get-Content $log -Tail 80; exit 1 }
       - run: node testing/desktop.mjs "$APP"
         shell: bash
       - run: PLANARIA_APP="$APP" npm test

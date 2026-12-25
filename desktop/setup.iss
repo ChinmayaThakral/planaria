@@ -22,7 +22,8 @@ UninstallDisplayIcon={app}\Planaria.exe
 UninstallDisplayName=Planaria
 Compression=lzma2/max
 SolidCompression=yes
-CloseApplications=yes
+; First the app is asked to close, see session-end in main.js. What does not answer is closed after a while.
+CloseApplications=force
 RestartApplications=no
 
 [Tasks]

@@ -137,9 +137,10 @@ function createWindow() {
   const { webContents: contents } = win;
   win.on('close', () => { remember({ ...win.getNormalBounds(), maximized: win.isMaximized() }); });
   win.on('closed', () => { win = null; });
+  win.on('session-end', () => { ending = true; app.quit(); }); // Windows shuts down, or the installer of a newer version needs these files
   win.on('focus', () => { if (!MAC) win.flashFrame(false); });
   contents.on('will-prevent-unload', (e) => {
-    const go = dialog.showMessageBoxSync(win, { type: 'question', message: 'A reply is still being written. Stop it?', detail: 'What is there so far is kept.', buttons: ['Stop it', 'Keep working'], defaultId: 1, cancelId: 1 }) === 0;
+    const go = ending || dialog.showMessageBoxSync(win, { type: 'question', message: 'A reply is still being written. Stop it?', detail: 'What is there so far is kept.', buttons: ['Stop it', 'Keep working'], defaultId: 1, cancelId: 1 }) === 0;
     if (go) e.preventDefault();
   });
   contents.on('render-process-gone', (_, { reason }) => { if (reason !== 'clean-exit' && !ending) contents.reload(); });
