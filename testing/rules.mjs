@@ -2,7 +2,7 @@
 // They are the same on every system, so what Windows needs is checked on a Mac as well.
 import { fork } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,7 +13,7 @@ import { goalSaid, goalSteps } from '../lib/goal.js';
 import { FORMS, patience, toError, toldCalls } from '../lib/models.js';
 import { toResponses } from '../lib/responses.js';
 import { pictureNote } from '../lib/text.js';
-import { askFirst } from '../lib/server/agents.js';
+import { agents, askFirst, modeFor } from '../lib/server/agents.js';
 import { copies } from '../lib/server/copies.js';
 import { bytesOf, guard, textIn } from '../lib/server/local.js';
 import { addressKind } from '../lib/server/web.js';
@@ -49,6 +49,29 @@ for (const [folder, call, want] of [
   [MAC, { kind: 'read', locations: [{ path: '/Users/me/app/a.js' }, { path: '/etc/hosts' }] }, 'ask'], [MAC, { kind: 'search', title: 'grep', rawInput: { pattern: 'salary', path: '/Users/me/Documents' } }, 'ask'], [MAC, { kind: 'search', title: 'glob', rawInput: { pattern: '/Users/me/**/*.pdf' } }, 'ask'],
   [MAC, { kind: 'read', locations: [{ path: '/Users/me/app/.env' }] }, 'ask'], [MAC, { kind: 'read', title: 'Read something' }, 'ask'], [WIN, { kind: 'read', locations: [{ path: 'D:\\private\\a.txt' }] }, 'ask'], [WIN, { kind: 'read', locations: [{ path: 'C:\\Work\\app2\\a.txt' }] }, 'ask'],
 ]) for (const mode of ['ask', 'accept', 'plan']) { const { name, kind, risks } = readStep(call, folder); same(`an agent asks for ${JSON.stringify(call)} in ${folder}, ${mode}`, decide({ mode, allow: { read_file: true, search_files: true, find_files: true }, name, kind, risks }), want); }
+// A stand-in that the terminal cmux puts into the path does not count as installed.
+{
+  const place = mkdtempSync(path.join(os.tmpdir(), 'planaria-rules-'));
+  const found = async () => (await agents({ what: 'list' }, {})).agents.filter((a) => a.found).map((a) => a.id);
+  const [was, before] = [process.env.PATH, await found()];
+  const having = async (dir) => {
+    const bin = path.join(place, dir);
+    mkdirSync(bin, { recursive: true });
+    for (const name of ['kimi', 'kimi.exe']) { writeFileSync(path.join(bin, name), '#!/bin/sh\n'); chmodSync(path.join(bin, name), 0o755); }
+    process.env.PATH = `${bin}${path.delimiter}${was}`;
+    return found();
+  };
+  for (const dir of ['cmux.app/Contents/Resources/bin', '.cmuxterm/cmux-cli-shims/1']) same(`a stand-in in ${dir}`, await having(dir), before);
+  same('a real program', (await having('bin')).includes('kimi'), true);
+  process.env.PATH = was;
+  rmSync(place, { recursive: true, force: true });
+}
+// In which of its modes an agent works here: one that asks, and for a plan one that only reads, if it has one.
+for (const [who, modes, now, ask, want] of [
+  ['Claude Code', 'default acceptEdits plan dontAsk bypassPermissions', 'bypassPermissions', undefined, 'default plan'], ['Codex', 'read-only auto full-access', 'auto', 'read-only', 'read-only read-only'],
+  ['Cursor', 'agent plan ask', 'agent', 'agent', 'agent plan'], ['OpenCode', 'build plan', 'plan', undefined, 'build plan'], ['Qwen Code', 'plan default auto-edit yolo', 'yolo', undefined, 'default plan'],
+  ['goose', 'auto approve smart_approve chat', 'auto', undefined, 'approve approve'], ['goose, set to ask', 'auto approve smart_approve chat', 'smart_approve', undefined, 'smart_approve smart_approve'], ['one with a mode of its own', 'work', 'work', undefined, 'work work'],
+]) same(`the mode of ${who}`, [false, true].map((plan) => modeFor(modes.split(' ').map((id) => ({ id })), now, plan, ask)).join(' '), want);
 // OpenCode asks for nothing unless it is told to. What else you gave it stays.
 for (const own of [undefined, '', 'not JSON', 'null', '{"permission":"allow"}']) same(`OpenCode has to ask, with ${own}`, JSON.parse(askFirst(own)).permission.edit['*'] + JSON.parse(askFirst(own)).permission.bash['*'], 'askask');
 same('the settings you gave OpenCode stay', JSON.parse(askFirst('{"model":"a/b","permission":{"skill":"deny","bash":"allow"}}')), { model: 'a/b', permission: { skill: 'deny', bash: { '*': 'ask' }, edit: { '*': 'ask' }, external_directory: { '*': 'ask' }, webfetch: 'ask', websearch: 'ask' } });

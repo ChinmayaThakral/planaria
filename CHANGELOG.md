@@ -35,6 +35,13 @@ sessions along.
 
 Fixed:
 
+- When a coding agent asked to read outside of the folder, the app said yes without showing it. It asks you now. If you
+  work with coding agents, please update.
+- When a coding agent asked for two things at the same time, an OK could reach the wrong one of them, and a no could get
+  lost. Each answer goes to the step it was given for now.
+- OpenCode changed files and ran commands without asking, because that is how it comes. It has to ask here now. If an agent
+  changes a file without a question all the same, a line says so, and one that insists on a mode without questions is
+  not started.
 - With "Results first", a coding agent was told that every step is in a log, but the log held only the first
   one. It holds all of them now, and long ones can be read to the last character.
 - A coding agent that took over never saw the pictures from before. It gets them now, each at its place.
@@ -64,12 +71,6 @@ Fixed:
 - Pictures of a waiting message were lost after Stop, and attached ones after a look at another session.
 - A model that was picked during a turn was ignored when the stronger one could not step in.
 - Some services refused to go on after Stop, because the conversation ended with a reply.
-- When a coding agent asked for two things at the same time, an OK could reach the wrong one of them, and a no could get
-  lost. Each answer goes to the step it was given for now.
-- When a coding agent asked to read outside of the folder, the app said yes without showing it. It asks you now.
-- OpenCode changed files and ran commands without asking, because that is how it comes. It has to ask here now. If an agent
-  changes a file without a question all the same, a line says so, and one that insists on a mode without questions is
-  not started.
 - When another model took over in the moment in which a coding agent began its next step, that step counted as done. What
   became of it is on record now, finished or cut off.
 - A coding agent whose local server stopped in the middle ended without a word. Now there is an error, and Try again.
