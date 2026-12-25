@@ -10,6 +10,14 @@ sessions along.
   Node.js nor a terminal has to be there. It is not signed: the README says what to click the first time.
 - **Windows without WSL**, in the app and with the `planaria` command. Commands run in the bash of Git for
   Windows, and whatever a command started ends with it.
+- **A goal.** `/goal` and what has to be true in the end. It belongs to the conversation, so every model
+  works on until it is reached, whichever one is at work. If a plan has run out and nobody is left, the
+  work waits and tries again by itself.
+- **A team.** Up to six models work on parts of one job at the same time, and each of them has the whole
+  conversation. Your main model hands out the parts, or `/team` asks all of them the same. Coding agents
+  can lead a team and be on one.
+- **Another main model in the middle of the work**, also while a coding agent is busy: it finishes its
+  step, and the new one goes on from there.
 - **Safe in several windows.** One conversation can be open in two tabs, or in the app and a browser. One
   works, the others look on, and each finds what was said in the other one.
 - Commands written for PowerShell or cmd are looked at for risks as well, on every system.
@@ -20,6 +28,9 @@ Fixed:
   one. It holds all of them now, and long ones can be read to the last character.
 - With two tabs open, the one that saved last could write over messages, typed text and keys of the other.
 - Pictures of a waiting message were lost after Stop, and attached ones after a look at another session.
+- A model that was picked during a turn was ignored when the stronger one could not step in.
+- Some services refused to go on after Stop, because the conversation ended with a reply.
+- A menu could end up outside of the window when the window became smaller.
 
 ## 0.1.0, 2026-12-25
 

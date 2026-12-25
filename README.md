@@ -4,7 +4,7 @@
 
 <h3>Switch AI models in the middle of a project. The next one already knows everything.</h3>
 
-<p>A coding agent for your own computer. DeepSeek or Qwen at home does the daily work, without refusals if you like.<br>Claude Opus or GPT takes the hard part, on the plan you already pay for. One conversation, word for word.</p>
+<p>A coding agent for your own computer. DeepSeek or Qwen at home does the daily work, without refusals if you like.<br>Claude Opus or GPT takes the hard part, on the plan you already pay for. One conversation, word for word.<br>Or all of them at once: one team, one goal, and everyone knows everything.</p>
 
 <p>
   <a href="https://github.com/ChinmayaThakral/planaria/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/ChinmayaThakral/planaria/actions/workflows/test.yml/badge.svg"></a>
@@ -84,6 +84,8 @@ swapped.
 | Claude Code here, Codex there, Ollama somewhere else | All of them take turns in one conversation, each on its own plan or machine |
 | The strong model wades through the attempts of the weak one | Your choice: every step, results first, or a clean start from your request |
 | The cheap model goes in circles until you notice | Being stuck is counted, and a stronger model steps in |
+| Each new model needs to be told again what this is all for | A goal stays in front of every model until it is reached |
+| Subagents that begin with a few lines of instructions | A team in which everyone has the whole conversation |
 
 This is tested, not promised. One test builds a project in 27 steps with a pretend DeepSeek on
 a machine with a small window, restarts the page, and lets a frontier model take over: once by
@@ -101,6 +103,10 @@ never learned it ([Shomrat and Levin, 2013](https://doi.org/10.1242/jeb.087809))
 
 Memory that does not live in the head: that is the idea. Here the conversation is the body, and
 a model is a head.
+
+One body can even have two heads. Worms that were made to grow a second one kept both, and grew both
+back when they were cut again ([Emmons-Bell and others, 2015](https://pmc.ncbi.nlm.nih.gov/articles/PMC4661923/)).
+Here that is [a team](#several-models-on-one-job).
 
 <br clear="left">
 
@@ -199,6 +205,19 @@ which one fits your memory, how to check the trap yourself, planted orders, and 
 
 ## Several models on one job
 
+<table>
+  <tr>
+    <td width="33%" valign="top"><b>One goal</b><br><code>/goal All tests pass</code><br>It belongs to the conversation, not to a model. Whoever is at work goes on until it is reached. When a plan runs out in the middle of the night, the next model on your list goes on, or the work waits and tries again.</td>
+    <td width="33%" valign="top"><b>Another head at any moment</b><br>Pick another model while one is working, even in the middle of a long run of Claude Code. The old one finishes its step, and the new one goes on from there with everything that was said and done.</td>
+    <td width="33%" valign="top"><b>Several heads at once</b><br>Tick up to six models as a team. Your main model hands out parts, and they work at the same time, each with the whole conversation behind it. Or ask all of them the same: <code>/team Which way is better?</code></td>
+  </tr>
+</table>
+
+Claude Code can lead a team of local models, and a local model can lead Claude Code.
+[How goals and teams work](docs/team.md).
+
+### Which way you switch matters
+
 <p align="center"><img src=".github/assets/direction.svg" alt="Which way you switch matters. When a strong model takes over from a small one, every step gives 69.2 percent solved, steps left out 72.4 percent, starting over 79.2 percent. When a small model takes over from a strong one, every step gives 65.6 percent and steps left out 60.9 percent." width="100%"></p>
 
 A study of 58,000 runs found that the two directions are different
@@ -287,10 +306,10 @@ Claude Code follow their own settings. [All of it, with the limits](docs/safety.
 
 | | |
 |---|---|
-| **Works, and is tested** | More than 160 browser tests with pretend models and a pretend agent, on every change, on macOS, Windows and Linux, in the engines of Chrome, Firefox and Safari. They run on the very package you install, and on each of the four apps before a release |
+| **Works, and is tested** | More than 200 browser tests with pretend models and a pretend agent, on every change, on macOS, Windows and Linux, in the engines of Chrome, Firefox and Safari. They run on the very package you install, and on each of the four apps before a release |
 | **Tried with real programs** | Ollama with small models up to DeepSeek R1 8B. Claude Code, Codex, OpenCode and Qwen Code were started and driven, without an account behind them |
-| **Not measured** | Real work on paid plans and keys over a longer time. Google Antigravity and Cursor. How much rescue and second look help with real models |
-| **Not there** | Subagents, MCP, hooks and skills of its own (agents such as Claude Code bring theirs), a sandbox around commands, apps that are signed and update themselves |
+| **Not measured** | Real work on paid plans and keys over a longer time. Google Antigravity and Cursor. How much rescue, second look and a team help with real models |
+| **Not there** | MCP, hooks and skills of its own (agents such as Claude Code bring theirs), a sandbox around commands, apps that are signed and update themselves |
 
 What comes next is in the [roadmap](ROADMAP.md).
 
@@ -319,6 +338,15 @@ shows that before you send.
 The oldest bulky output is left out of what is sent, and the line under the conversation says how
 much. Your messages stay. Nothing is deleted or rewritten, so a model with more room gets all of it
 back.
+</details>
+
+<details>
+<summary><b>How is a team different from subagents or a swarm?</b></summary>
+<br>
+A subagent usually begins with the few lines another model wrote for it. Here everyone on the team has
+the whole conversation, can come from another maker, and can become the main model at any time. Each of
+them asks for your OK where it needs one. It costs more to read all that, and
+<a href="docs/team.md#what-it-costs">the page about teams</a> says how much more.
 </details>
 
 <details>
@@ -369,7 +397,7 @@ npm run check && npm run build && npm test                            # house ru
     desktop/              the app for macOS and Windows, a window around all of this
     public/sandbox/       sealed pages for code a model wrote
     testing/              a pretend model service, a pretend agent, the browser tests
-    docs/                 models, DeepSeek, context, bench, safety, and the project page
+    docs/                 models, DeepSeek, context, goals and teams, bench, safety, and the project page
 
 ## Credits
 

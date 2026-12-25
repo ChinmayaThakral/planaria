@@ -40,7 +40,22 @@ async function work(s, blocks) {
   await log({ session: id, blocks, model: s.model, effort: s.effort, mode: s.mode, cwd });
   update({ sessionUpdate: 'usage_update', used: Math.round(s.heard.length / 4), size: 150_000 });
 
-  if (line === 'agent look') {
+  if (blocks.at(-1).text.startsWith('The goal is not reached yet')) speak(blocks.at(-1).text.includes('need a word') ? 'Goal blocked: the agent does not know the word.' : 'Goal reached: the agent looked at it.');
+  else if (/You now do one part of this work/.test(blocks.at(-1).text)) {
+    if (!await edit(`e${next}`, 'by-agent.txt', null, 'made by a member\n')) return 'end_turn';
+    speak(`FOUND-AGENT, and I know ${[...s.heard.matchAll(/remember ([A-Z]{4,})/g)].map((m) => m[1]).at(-1) || 'NOTHING'}.`, 'm3');
+  } else if (/go on from here\. Check what matters/.test(blocks.at(-1).text)) speak(`Put together: ${[...new Set(blocks.at(-1).text.match(/FOUND-[A-Z]+/g))].join(' ')}`);
+  else if (line === 'agent leads') speak('I hand this out.\n\n```team\n1. Mock Thinker: write alpha\n2. Mock Deep: write beta\n```');
+  else if (line === 'agent steps') {
+    for (let n = 1; n <= 8 && !s.cancelled; n++) {
+      update({ sessionUpdate: 'tool_call', toolCallId: `s${n}`, title: `Read part ${n}`, kind: 'read', status: 'in_progress', locations: [{ path: path.join(cwd, 'src/math.js') }] });
+      await wait(400);
+      update({ sessionUpdate: 'tool_call_update', toolCallId: `s${n}`, status: 'completed', content: [{ type: 'content', content: { type: 'text', text: `PART-${n}` } }] });
+      await wait(60);
+    }
+    if (s.cancelled) return 'cancelled';
+    speak('The agent has read all of them.');
+  } else if (line === 'agent look') {
     update({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: 'The agent wants to see the file.' } });
     speak('Let me look. ', 'm1');
     update({ sessionUpdate: 'tool_call', toolCallId: 't1', title: 'Read file', kind: 'read', status: 'pending', rawInput: {} });

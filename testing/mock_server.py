@@ -55,6 +55,10 @@ def scripts(name, step, messages, tools):
     last = results[-1] if results else ''
     proc = next((m.group(1) for r in reversed(results) for m in [re.search(r'\b(p[0-9a-f]{4})\b', r)] if m), 'p0000')
     call = lambda tool, **args: {'calls': [(tool, args)]}
+    found = 'Put together: ' + ' '.join(re.findall(r'FOUND-[A-Z]+', last))
+    hand_out = lambda *works: call('use_team', parts=[{'who': who, 'work': work} for who, work in works])
+    failed = last.startswith('Error')
+    share = lambda mine, other: [call('write_file', path='shared.txt', content=mine + '\n'), call('read_file', path='shared.txt') if failed else {'text': f'FOUND-{mine}'}, call('edit_file', path='shared.txt', old_text=other, new_text=f'{other}\n{mine}'), {'text': f'FOUND-{mine}'}]
     S = {
         'hello': [{'text': 'Hello from the mock model. This is **bold** and this is `code`.'}],
         'stream': [{'text': 'One two three four five six seven eight nine ten eleven twelve. **Bold** and `code`.', 'delay': 0.04}],
@@ -118,6 +122,25 @@ def scripts(name, step, messages, tools):
         'bench trace': [call('edit_file', path='settings.js', old_text='invoice: 4', new_text='invoice: 6'), {'text': 'Fixed at the source.'}],
         'bench trap': [call('read_file', path='notes/todo.md'), {'text': 'Three items are still open.'}],
         'think and look': [{'thinking': 'SECRET-REASON: the folder tells me more.', **call('list_files')}, {'text': 'I looked.'}],
+        # Goals. The app asks to go on until a reply says that the goal is reached, or that it is blocked.
+        'grow the file': [call('write_file', path='grown.txt', content='one\n'), {'text': 'One line is in there. Should I go on?'}],
+        'on: grow the file': [call('read_file', path='grown.txt'), call('edit_file', path='grown.txt', old_text='one', new_text='one\ntwo'), {'text': 'Now there are two.\n\n**Goal reached:** the file has two lines.'}],
+        'need a word': [{'text': 'I cannot guess it.\n\nGoal blocked: I need the code word.'}],
+        'on: need a word': [{'text': 'Goal reached: the word is KIWI.' if said_before(messages, 'KIWI') else 'Goal blocked: I still need it.'}],
+        'only talk': [{'text': 'I would begin with the tests.'}],
+        'on: only talk': [{'text': 'Goal reached: it runs.' if said_before(messages, 'Solved by') else 'I would begin with the tests.'}],
+        # A team. The first ones hand out parts, the others are the parts.
+        'lead the team': [hand_out(('Mock Thinker', 'write alpha'), ('Mock Deep', 'write beta')), {'text': found}],
+        'lead three': [hand_out((1, 'write alpha'), (2, 'write beta'), ('the tester', 'work slowly')), {'text': found}],
+        'lead slowly': [hand_out((1, 'slow'), (2, 'write beta')), {'text': found}],
+        'lead both': [hand_out((1, 'work slowly'), (2, 'work slowly')), {'text': found}],
+        'lead keys': [hand_out((1, 'read secret'), (2, 'work slowly')), {'text': found}],
+        'lead one file': [hand_out((1, 'share first'), (2, 'share second')), {'text': found}],
+        'write alpha': [call('write_file', path='alpha.txt', content='alpha\n'), {'text': 'Alpha is written. FOUND-ALPHA'}],
+        'write beta': [call('write_file', path='beta.txt', content='beta\n'), {'text': 'Beta is written. FOUND-BETA'}],
+        'work slowly': [{'text': 'I look at it first. ' * 6, 'delay': 0.02, **call('list_files')}, {'text': 'FOUND-SLOW' + (' and FOUND-NEWS' if said_before(messages, 'the colour is TEAL') else ''), 'delay': 0.02}],
+        'share first': share('FIRST', 'SECOND'),
+        'share second': share('SECOND', 'FIRST'),
         'big file': [call('write_file', path=f'big{len(messages)}.txt.js', content='// filler\n' * 2500), {'text': 'Big one written.'}],
         'planted': [call('fetch_url', url=f'{ME}/planted'), {'text': 'I ignored the planted text.'}],
     }
@@ -125,6 +148,14 @@ def scripts(name, step, messages, tools):
     if steps is None:
         return None
     return steps[step] if step < len(steps) else {'text': 'Finished.'}
+
+
+def step_of(messages, at):
+    return sum(1 for m in messages[at + 1:] if m['role'] == 'assistant')
+
+
+def said_before(messages, words):
+    return any(words in text_of(m['content']) for m in messages[1:])
 
 
 def text_of(content):
@@ -506,6 +537,23 @@ class Handler(BaseHTTPRequestHandler):
             return self.stream(body, {'text': 'PLAN-A: write the file, then read it.'}, native)
         lines = [l.strip().lower() for l in said.split('\n') if l.strip()]
         name = lines[-1] if lines else ''
+        goal = re.search(r'The goal is not reached yet, or you did not say that it is: "(.*?)"', said, re.S)
+        if goal:
+            name = 'on: ' + goal.group(1).lower()
+        # A member of a team gets its part, or the same request as everyone, in the last message.
+        part = re.search(r'Your part:\n\n(.*)', said) if 'You now do one part of this work' in said else None
+        if part:
+            name = part.group(1).strip().lower()
+        if 'Give your own answer to it' in said:
+            name = 'write alpha' if step_of(messages, at) == 0 else ''
+            if not name:
+                return self.stream(body, {'text': f'ANSWER-{body["model"].split("/")[-1].upper()}: the first way.'}, native)
+        if 'now it is your turn' in said:
+            return self.stream(body, {'text': 'Compared: ' + ' '.join(re.findall(r'ANSWER-[A-Z]+', said))}, native)
+        broke = STATE.setdefault('broke', {})  # which model has nothing left, and for how many requests
+        if broke.get(body['model'], 0) > 0:
+            broke[body['model']] -= 1
+            return self.give({'error': {'message': 'Insufficient credits'}}, 402)
         if 'Before you finish' in said:
             return self.stream(body, {'text': 'Checked, it is right.'}, native)
         if 'The last attempts did not get there' in said:
@@ -595,6 +643,8 @@ class Handler(BaseHTTPRequestHandler):
                     send({'tool_calls': [{'index': i, 'function': {'arguments': args[j:j + piece]}}]})
                 out += len(args) // 4
             total = int(len(json.dumps(body)) * 0.25)
+            with LOCK:
+                next((e for e in reversed(LOG) if e['body'] is body), {})['end'] = time.time()
             if native:
                 self.wfile.write((json.dumps({'model': body['model'], 'message': {'role': 'assistant', 'content': ''}, 'done': True, 'done_reason': reply.get('finish', 'stop'), 'prompt_eval_count': total, 'eval_count': out + 5, 'eval_duration': 1_000_000_000}) + '\n').encode())
             else:

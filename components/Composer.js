@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as core from '../lib/core.js';
 import { dollars } from './ContextBar.js';
 import { Icon } from './icons.js';
-import ModelPicker, { Above } from './ModelPicker.js';
+import ModelPicker, { Above, TeamPicker } from './ModelPicker.js';
 
 export default function Composer({ s }) {
   const { state } = core;
@@ -60,7 +60,8 @@ export default function Composer({ s }) {
   const seesNot = images.length > 0 && core.findModel(s.model)?.vision === false;
   return (
     <div className="composer-wrap">
-      {s.queue.length > 0 && <div className="queue" data-testid="queue">{s.queue.map((q) => <div key={q.id} className="queued"><span>Next: {q.text || 'Image'}</span><button className="icon-button" aria-label="Remove from queue" data-testid="unqueue" onClick={() => core.unqueue(s, q.id)}><Icon name="x" size={14} /></button></div>)}</div>}
+      {s.queue.length > 0 && <div className="queue" data-testid="queue">{s.queue.map((q) => <div key={q.id} className="queued"><span>{q.goal ? 'Next goal' : q.everyone ? 'Next, for the whole team' : 'Next'}: {q.text || 'Image'}</span><button className="icon-button" aria-label="Remove from queue" data-testid="unqueue" onClick={() => core.unqueue(s, q.id)}><Icon name="x" size={14} /></button></div>)}</div>}
+      {s.goal && <Goal s={s} idle={!r.working && !r.watching} input={input} />}
       <div className="composer" data-testid="composer" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); attach([...e.dataTransfer.files]); }}>
         {options.length > 0 && (
           <div className="menu above" role="listbox" data-testid={files ? 'file-menu' : 'slash-menu'}>
@@ -79,8 +80,21 @@ export default function Composer({ s }) {
         </div>
       </div>
       <div className="pills" data-testid="pills">
-        <FolderPill s={s} /><ModePill s={s} /><ModelPicker s={s} /><EffortPill s={s} /><ContextPill s={s} />
+        <FolderPill s={s} /><ModePill s={s} /><ModelPicker s={s} /><TeamPicker s={s} /><EffortPill s={s} /><ContextPill s={s} />
       </div>
+    </div>
+  );
+}
+
+// The goal every model works on. It stays here until one of them says that it is reached, or until you drop it.
+function Goal({ s, idle, input }) {
+  const begun = s.items.some((it) => it.goal && it.at === s.goal.at);
+  return (
+    <div className="goal" data-testid="goal">
+      <Icon name="flag" size={14} />
+      <button className="goal-text" title={`${s.goal.text}\n\nClick to change it`} data-testid="goal-text" onClick={() => { core.runSlash(s, 'goal'); input.current.focus(); }}><span className="quiet">Goal</span> {s.goal.text}</button>
+      {idle && begun && <button className="button small" data-testid="goal-go" onClick={() => core.retry(s)}>Keep going</button>}
+      <button className="icon-button" aria-label="Drop the goal" title="Drop the goal" data-testid="goal-drop" onClick={() => core.setGoal(s, '')}><Icon name="x" size={14} /></button>
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 ## Swapping models in the middle of a job
 
-Click the model name under the message box, press Cmd+Shift+M, or type `/model qwen`. Cmd+Shift+K goes back to the model before, and forth again.
+Click the model name under the message box, press Cmd+Shift+M, or type `/model qwen`. Cmd+Shift+K goes back to the model before, and forth again. This also works while a model is at work: the new one goes on after the step that is running.
 
 - **You see it before you send.** After a switch, a line under the conversation says what the new model gets: how many messages and steps, how many tokens, and what does not fit.
 - **Everything goes along, word for word**: every message, tool call, result and file, and what the last model was thinking. Nothing is summarised, and nothing tells the model that it is new here.
@@ -31,7 +31,9 @@ The reason is in two studies. In [The Handoff Tax](https://arxiv.org/abs/2608.24
 
 ## Several models on one job
 
-These are in the Context tab. When one of them speaks up, a quiet line in the conversation says so.
+For a goal that every model works on, and for a team that works at the same time, see [One goal, several models](team.md).
+
+The following are in the Context tab. When one of them speaks up, a quiet line in the conversation says so.
 
 - **A stronger model plans first.** It looks around with read-only rules and writes the plan. Your model then does the work.
 - **When your model gets stuck**, a stronger one finishes that request, and with your next message yours is back. Stuck means: three edits or four runs failed in a row, the same call came back with the same result four times, it gave up while its last test still failed, or it was asked for a change and only described one. These are counted. No model judges another.

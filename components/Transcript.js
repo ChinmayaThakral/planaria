@@ -3,6 +3,7 @@ import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as core from '../lib/core.js';
 import { compactDiff } from '../lib/diff.js';
 import { TOOLS } from '../lib/tools.js';
+import { dollars } from './ContextBar.js';
 import { Icon, Mark } from './icons.js';
 import Markdown, { CopyButton } from './Markdown.js';
 
@@ -15,16 +16,25 @@ export default function Transcript({ s }) {
   useEffect(() => { follow.current = true; setAway(false); }, [s.id]);
   const onScroll = () => { const el = box.current; const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80; follow.current = near; setAway(!near); };
   const jump = () => { follow.current = true; box.current.scrollTop = box.current.scrollHeight; setAway(false); };
-  const last = s.items.length - 1;
+  const line = core.lineOf(s);
+  const last = line.length - 1;
+  const lanes = new Map(); // what each member of a team did
+  for (const it of s.items) if (it.lane) lanes.set(it.lane, [...(lanes.get(it.lane) || []), it]);
+  let who = ''; // whose work goes on
   return (
     <div className="transcript-wrap">
       <div className="transcript" ref={box} onScroll={onScroll} data-testid="transcript" tabIndex={0} aria-label="Conversation">
         <div className="column">
-          {s.items.map((it, i) => {
-            const next = s.items[i + 1];
+          {line.map((it, i) => {
+            const next = line[i + 1];
+            if (it.team) return <Team key={it.id} it={it} s={s} lanes={lanes} />;
+            // Another model in the middle of the work: one quiet line says so.
+            const by = it.type === 'assistant' ? it.by?.key : it.type === 'tool' ? who : '';
+            const takes = it.type === 'assistant' && who && by && who !== by;
+            who = by;
             // The model's name goes under the last thing it says before the person speaks or another model takes over.
             const signs = it.type === 'assistant' && it.text && !it.live && !(i === last && r.working) && (!next || next.type === 'user' || next.type === 'note' || (next.type === 'assistant' && next.by?.key !== it.by?.key));
-            return <Item key={it.id} it={it} rev={it.rev} sid={s.id} signs={signs} latest={i === last} idle={!r.working && !r.watching} />;
+            return <Item key={it.id} it={it} rev={it.rev} sid={s.id} signs={signs} takes={takes} latest={i === last} idle={!r.working && !r.watching} />;
           })}
           {r.working ? <Working r={r} s={s} /> : r.watching ? <Elsewhere /> : <GoesOn s={s} />}
         </div>
@@ -44,7 +54,7 @@ function GoesOn({ s }) {
   const what = x.results ? `what was said and what came out of ${count(x.steps, 'step')}, and it can look up every one of them`
     : x.left ? `as much as its window of ${k(x.window)} tokens holds. ${k(x.left)} tokens of older output stay out for now and come back with a model that has more room`
       : `${x.short ? 'the summary and ' : 'everything, '}${x.short ? all : `word for word: ${all}`}, ${k(x.tokens)} tokens`;
-  return <p className="goes-on" data-testid="goes-on" role="status"><Icon name="chip" size={14} /><span><b>{x.name}</b> goes on from here with {what}.{x.kept > 0 && ` ${count(x.kept, 'result')} with keys in ${x.kept === 1 ? 'it stays' : 'them stay'} with the service that read ${x.kept === 1 ? 'it' : 'them'}.`}</span></p>;
+  return <p className="goes-on" data-testid="goes-on" role="status"><Icon name="chip" size={14} /><span><b>{x.name}</b> goes on from here with {what}.{x.kept > 0 && ` ${count(x.kept, 'result')} with keys in ${x.kept === 1 ? 'it stays' : 'them stay'} with the service that read ${x.kept === 1 ? 'it' : 'them'}.`}{x.team && " The team's work comes as reports, and every step behind them can be looked up."}{s.goal && ' It works on until the goal is reached.'}</span></p>;
 }
 
 const Elsewhere = () => <div className="working" data-testid="elsewhere" role="status"><Mark size={18} busy /><span>Another window is at work in this conversation. What it does shows up here.</span></div>;
@@ -54,19 +64,20 @@ function Working({ r, s }) {
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t); }, []);
   if (r.waiting.size) return null;
   const secs = Math.max(0, Math.round((Date.now() - r.started) / 1000));
-  const live = s.items.at(-1);
-  const what = r.status || (live?.type === 'tool' && live.status === 'running' && !live.show && core.mustWait() ? 'Working, or waiting until one of your other sessions is done' : '') || (live?.writing ? `Preparing ${TOOLS[live.writing.name]?.does[0].toLowerCase() || 'a step'}${live.writing.size > 400 ? ` (${(live.writing.size / 1000).toFixed(1)}k characters)` : ''}` : live?.type === 'assistant' && live.live && live.thinking && !live.text ? 'Thinking' : r.planning ? 'Planning' : 'Working');
+  const live = core.lineOf(s).at(-1);
+  const change = core.handingOver(s);
+  const what = r.status || (change ? `${change.from} finishes this step, then ${change.to} goes on` : '') || (live?.team ? 'The team is at work' : '') || (live?.type === 'tool' && live.status === 'running' && !live.show && core.mustWait() ? 'Working, or waiting until one of your other sessions is done' : '') || (live?.writing ? `Preparing ${TOOLS[live.writing.name]?.does[0].toLowerCase() || 'a step'}${live.writing.size > 400 ? ` (${(live.writing.size / 1000).toFixed(1)}k characters)` : ''}` : live?.type === 'assistant' && live.live && live.thinking && !live.text ? 'Thinking' : r.planning ? 'Planning' : 'Working');
   return <div className="working" data-testid="working" role="status"><Mark size={18} busy /><span>{what}</span><span className="quiet">{secs < 60 ? `${secs}s` : `${Math.floor(secs / 60)}m ${secs % 60}s`}</span></div>;
 }
 
 const Item = memo(function Item(props) {
   // An attempt that was taken back stays in sight, but no model gets it any more.
   return props.it.gone ? <div className="gone" data-testid="gone" title="Taken back. It is not sent to any model now.">{view(props)}</div> : view(props);
-}, (a, b) => a.it === b.it && a.rev === b.rev && a.signs === b.signs && a.latest === b.latest && a.idle === b.idle);
+}, (a, b) => a.it === b.it && a.rev === b.rev && a.signs === b.signs && a.takes === b.takes && a.latest === b.latest && a.idle === b.idle);
 
-function view({ it, sid, signs, latest, idle }) {
+function view({ it, sid, signs, takes, latest, idle }) {
   if (it.type === 'user') return it.auto ? <Auto it={it} /> : <User it={it} sid={sid} />;
-  if (it.type === 'assistant') return <Assistant it={it} signs={signs} />;
+  if (it.type === 'assistant') return <>{takes && <p className="takes" data-testid="takes"><b>{it.by.name}</b> goes on from here</p>}<Assistant it={it} signs={signs} /></>;
   if (it.type === 'tool') return <Tool it={it} sid={sid} />;
   if (it.type === 'compact') return <details className="divider" data-testid="compact-divider"><summary><span>Summarised up to here</span></summary><Markdown text={it.summary} /></details>;
   if (it.type === 'note') return <Note it={it} latest={latest && idle} />;
@@ -76,8 +87,10 @@ function view({ it, sid, signs, latest, idle }) {
 function User({ it, sid }) {
   return (
     <div className="user" data-testid="user-message">
-      <button className="icon-button rewind" title="Go back to before this message" aria-label="Go back to before this message" data-testid="rewind" onClick={() => core.openDialog('confirm-rewind', { id: sid, item: it.id })}><Icon name="undo" size={14} /></button>
+      {!it.lane && <button className="icon-button rewind" title="Go back to before this message" aria-label="Go back to before this message" data-testid="rewind" onClick={() => core.openDialog('confirm-rewind', { id: sid, item: it.id })}><Icon name="undo" size={14} /></button>}
       {it.images?.length > 0 && <div className="shots">{it.images.map((src, i) => <img key={i} src={src} alt={`Attached image ${i + 1}`} />)}</div>}
+      {it.goal && <p className="user-goal"><Icon name="flag" size={13} />Goal</p>}
+      {it.everyone && <p className="user-goal"><Icon name="team" size={13} />To the whole team</p>}
       {it.text && <div className="user-text">{it.text}</div>}
       {it.changed && <p className="user-note" title={it.changed.join('\n')} data-testid="changed-note">The model was told that {it.changed.length === 1 ? `${it.changed[0]} changed` : `${it.changed.length} files changed`} on disk.</p>}
     </div>
@@ -104,10 +117,56 @@ function Note({ it, latest }) {
   const s = core.current();
   return (
     <div className={`note ${it.tone}`} data-testid={`note-${it.tone}`}>
-      <span>{it.text}</span>
+      {it.tone === 'goal' && <Icon name="flag" size={14} />}<span>{it.text}</span>
       {latest && it.fix === 'retry' && <span className="note-actions"><button className="button small" data-testid="retry" onClick={() => core.retry(s)}>Try again</button><button className="button small" onClick={() => core.ui({ menu: 'model' })}>Switch model</button></span>}
       {latest && it.fix === 'continue' && <button className="button small" data-testid="continue" onClick={() => core.retry(s)}>Keep going</button>}
       {latest && it.fix === 'settings' && <button className="button small" onClick={() => core.openDialog('settings')}>Open settings</button>}
+    </div>
+  );
+}
+
+// A team at work, with one row for each member: what it does now, how it ended, and every step when you open it. Whatever
+// needs your OK is always in sight.
+const ENDS = { waiting: 'Waits for its turn', done: '', failed: 'Could not be done', stopped: 'Stopped', paused: 'Paused', skipped: 'Not begun' };
+function Team({ it, s, lanes }) {
+  const done = it.team.filter((x) => x.status === 'done').length;
+  const busy = it.status === 'running';
+  return (
+    <section className="team" data-testid="team" data-status={it.status} aria-label="Team">
+      <p className={busy ? 'team-head busy' : 'team-head'}><Icon name="team" size={14} /><span>{busy ? 'The team is at work' : 'The team was at work'}{it.what ? `: ${it.what}` : ''}</span><span className="tool-note">{done} of {it.team.length} done</span></p>
+      {it.team.map((x) => <Member key={x.lane} x={x} s={s} items={lanes.get(x.lane) || []} />)}
+    </section>
+  );
+}
+function doing(x, items) {
+  const status = core.laneStatus(x.lane);
+  if (status) return status;
+  const it = items.at(-1);
+  if (it?.type === 'tool' && it.status === 'waiting') return 'Needs your OK';
+  if (it?.type === 'tool' && it.status === 'running') return `${TOOLS[it.name]?.does[0] || it.label || it.name} ${it.what?.split('\n')[0] || ''}`.trim();
+  if (it?.type === 'assistant' && it.live) return it.writing ? `Preparing ${TOOLS[it.writing.name]?.does[0].toLowerCase() || 'a step'}` : it.text ? 'Writing' : 'Thinking';
+  return 'Working';
+}
+function Member({ x, s, items }) {
+  const [open, setOpen] = useState(false);
+  const busy = x.status === 'running';
+  const steps = items.reduce((n, it) => n + (it.type === 'assistant' ? it.calls?.length || 0 : 0), 0);
+  const cost = items.reduce((n, it) => n + (it.usage?.cost || 0), 0);
+  const secs = x.started && x.ended ? Math.round((x.ended - x.started) / 1000) : 0;
+  const facts = [ENDS[x.status], steps && count(steps, 'step'), cost >= 0.005 && dollars(cost), secs > 0 && (secs < 60 ? `${secs}s` : `${Math.floor(secs / 60)}m ${secs % 60}s`)].filter(Boolean).join(', ');
+  const last = items.findLast((it) => it.type === 'assistant' && it.text);
+  return (
+    <div className={`member ${x.status}`} data-testid="member" data-status={x.status} data-model={x.id}>
+      <div className="member-row">
+        <button className="member-head" onClick={() => setOpen(!open)} aria-expanded={open} data-testid="member-head">
+          {busy ? <Mark size={14} busy /> : <Icon name={{ done: 'check', waiting: 'dots' }[x.status] || 'x'} size={14} />}
+          <span className="member-name">{x.by || x.name}</span><span className="member-work">{busy ? doing(x, items) : x.work.split('\n')[0]}</span><span className="tool-note">{facts}</span>
+        </button>
+        {(busy || x.status === 'waiting') && <button className="icon-button" title="Stop this part" aria-label="Stop this part" data-testid="stop-part" onClick={() => core.stopPart(s, x.lane)}><Icon name="x" size={14} /></button>}
+      </div>
+      {x.note && <p className="member-note">{x.note}</p>}
+      {open ? <div className="lane" data-testid="lane">{items.map((it) => <Item key={it.id} it={it} rev={it.rev} sid={s.id} signs={it === last && !busy} />)}</div>
+        : items.filter((it) => it.type === 'tool' && it.status === 'waiting').map((it) => <Item key={it.id} it={it} rev={it.rev} sid={s.id} />)}
     </div>
   );
 }

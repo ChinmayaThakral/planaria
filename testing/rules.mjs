@@ -1,8 +1,10 @@
 // The rules for paths and commands, without a browser and in a moment:   npm run check
 // They are the same on every system, so what Windows needs is checked on a Mac as well.
-import { lookBack } from '../lib/context.js';
+import { conversation, lookBack } from '../lib/context.js';
 import { fromFolder, isElsewhere } from '../lib/glob.js';
+import { goalSaid, goalSteps } from '../lib/goal.js';
 import { drivePath, isSystemFolder, oddName, shortName } from '../lib/server/windows.js';
+import { changedBy, dealOut, endTeam, laneNames, partText, teamBlock, teamReport } from '../lib/team.js';
 import { INSTALL_HINT, cleanPath, commandRisks } from '../lib/tools.js';
 
 const wrong = [];
@@ -52,6 +54,76 @@ for (const [command, ...want] of [
   ['cmdkey /list', KEYS], ['cd C:/Users', OUTSIDE], ['cd ..\\other', OUTSIDE], ['type %USERPROFILE%\\x', OUTSIDE], ['echo hi > C:/x.txt', OUTSIDE],
 ]) same(`risks of ${command}`, commandRisks(command), want);
 for (const command of ['npm install left-pad', 'pip install x', 'winget install Git.Git', 'choco install git', 'scoop install jq']) same(`${command} installs`, Boolean(INSTALL_HINT(command)), true);
+
+// ---------- what a reply says about the goal ----------
+
+for (const [text, want] of [
+  ['Goal reached: all tests pass.', 'reached'], ['Done.\n\n**Goal reached:** I ran it.', 'reached'], ['- goal blocked: I need the password', 'blocked'], ['> Goal Reached', 'reached'], ['Goal reached: no tests fail any more.', 'reached'],
+  ['Goal blocked: no key.\nI found it.\nGoal reached: it runs.', 'reached'], ['The goal is not reached yet.', ''], ['I will write "Goal reached:" when it is.', ''], ['Goal reached: no', ''], ['**Goal reached:** not yet, two tests fail', ''], ['Goal not reached', ''], ['', ''], [undefined, ''],
+]) same(`the goal in ${JSON.stringify(text)}`, goalSaid(text), want);
+const step = (name, n, more) => ({ type: 'assistant', by: { name }, calls: Array(n).fill({}), ...more });
+same('one worked on it', goalSteps([step('A', 1), step('A', 0), step('B', 0)]), ' in 1 step by A');
+same('two worked on it', goalSteps([step('A', 2), step('B', 1), step('C', 5, { gone: true })]), ' in 3 steps: 2 by A, 1 by B');
+same('only words', goalSteps([step('A', 0)]), '');
+
+// ---------- a team: who gets which part ----------
+
+const TEAM = ['deepseek-r1', 'deepseek-r1:14b', 'Claude Code: Opus', 'GPT 5.2'].map((name) => ({ name, id: name }));
+const who = (parts, members = TEAM) => dealOut(parts, members).map((x) => `${x.name} > ${x.work}`);
+for (const [what, parts, ...want] of [
+  ['by name', [{ who: 'GPT 5.2', work: 'a' }, { who: 'deepseek-r1:14b', work: 'b' }], 'GPT 5.2 > a', 'deepseek-r1:14b > b'],
+  ['by a part of the name', [{ who: 'opus', work: 'a' }], 'Claude Code: Opus > a'],
+  ['by number, also when a name has that number in it', [{ who: 2, work: 'a' }, { who: 'member 1', work: 'b' }, { who: '#3', work: 'c' }], 'deepseek-r1:14b > a', 'deepseek-r1 > b', 'Claude Code: Opus > c'],
+  ['a role goes to whoever has the least to do', [{ who: 'deepseek-r1', work: 'a' }, { who: 'the tester', work: 'b' }, { who: 'the writer', work: 'c' }], 'deepseek-r1 > a', 'deepseek-r1:14b > the tester: b', 'Claude Code: Opus > the writer: c'],
+  ['other words for the same thing', [{ agent: 'opus', prompt: 'a' }, { name: 'GPT 5.2', task: 'b' }], 'Claude Code: Opus > a', 'GPT 5.2 > b'],
+  ['only sentences', ['a', 'b'], 'deepseek-r1 > a', 'deepseek-r1:14b > b'],
+  ['nothing to do', [{ who: 'opus', work: '  ' }, { who: 'opus' }, null]],
+  ['more parts than members', ['a', 'b', 'c', 'd', 'e'], 'deepseek-r1 > a', 'deepseek-r1:14b > b', 'Claude Code: Opus > c', 'GPT 5.2 > d', 'deepseek-r1 > e'],
+]) same(`parts: ${what}`, who(parts), want);
+same('nobody is there', dealOut(['a'], []), []);
+
+const block = (text) => who(teamBlock(text, TEAM));
+for (const [what, text, ...want] of [
+  ['one line each', 'I hand it out.\n```team\ndeepseek-r1:14b: write a.js\nGPT 5.2: write b.js\n```', 'deepseek-r1:14b > write a.js', 'GPT 5.2 > write b.js'],
+  ['a name in a longer name', '```team\ndeepseek-r1: 14 files\ndeepseek-r1:14b: one file\n```', 'deepseek-r1 > 14 files', 'deepseek-r1:14b > one file'],
+  ['a name with a colon and a space', '```team\nClaude Code: Opus: check `a.js`: all of it\n```', 'Claude Code: Opus > check `a.js`: all of it'],
+  ['a list in Markdown', '```team\n- **deepseek-r1:14b:** `npm test`\n2. *gpt 5.2* (paid by use): write `b_c.js`\n```', 'deepseek-r1:14b > `npm test`', 'GPT 5.2 > write `b_c.js`'],
+  ['more lines for one part', '```team\nGPT 5.2: write b.js\n  - with a test\nNote: use tabs\n```', 'GPT 5.2 > write b.js\nwith a test\nNote: use tabs'],
+  ['numbers', '```team\n1: a\n4: b\n```', 'deepseek-r1 > a', 'GPT 5.2 > b'],
+  ['no names at all', '```team\n- write a.js\n- write b.js\n```', 'deepseek-r1 > write a.js', 'deepseek-r1:14b > write b.js'],
+  ['the last block counts', '```team\n1: old\n```\nBetter:\n```team\n2: new\n```', 'deepseek-r1:14b > new'],
+  ['another block', '```js\n1: a\n```'], ['no block', 'team: write a.js'], ['a block that is not closed', '```team\n1: a'], ['nothing', undefined],
+]) same(`a block: ${what}`, block(text), want);
+
+// ---------- a team: what comes back ----------
+
+const card = { team: [{ name: 'A', lane: 'x', status: 'done', work: 'write a.js' }, { name: 'B', lane: 'y', status: 'failed', note: 'No credit.', work: 'write b.js' }, { name: 'C', by: 'C on D', lane: 'z', status: 'running', work: 'look' }, { name: 'E', lane: 'w', status: 'waiting' }] };
+const lanes = [
+  { type: 'user', text: 'said before' }, { type: 'user', lane: 'x', text: 'your part' },
+  { type: 'assistant', lane: 'x', text: 'I write it.', calls: [{}, {}] }, { type: 'tool', lane: 'x', undo: [{ path: 'a.js', was: false, is: true }, { path: 'old.js', was: true, is: false }] }, { type: 'tool', lane: 'x', undo: [{ path: 'a.js', was: true, is: true }] },
+  { type: 'assistant', lane: 'x', text: 'It is written.' }, { type: 'assistant', lane: 'x', text: 'Checked.' }, { type: 'assistant', lane: 'z', text: 'I look.', calls: [{}] },
+];
+endTeam(card);
+same('nobody is at work after a stop', card.team.map((x) => x.status), ['done', 'failed', 'stopped', 'skipped']);
+const report = teamReport(lanes, card).split('\n\n### ');
+same('the report of one who is done', report[0], '### Part 1, A: done, 2 steps\nThe part: write a.js\nFiles changed: a.js (new), old.js (deleted)\n\nIt is written.\n\nChecked.');
+same('of one who could not', report[1], 'Part 2, B: could not be done\nThe part: write b.js\nWhy: No credit.\n\n(It wrote nothing.)');
+same('of one who was stopped', report[2], 'Part 3, C on D: was stopped before it was done, 1 step\nThe part: look\n\nI look.');
+same('of one who never began', report[3], 'Part 4, E: was not begun\n\n(It wrote nothing.)');
+same('all files of the team', changedBy(lanes, card), ['a.js', 'old.js']);
+same('whose step it was', [...laneNames([{ type: 'tool', ...card }])][2], ['z', 'part 3, C on D']);
+const PRIVATE = { type: 'tool', id: 'p', lane: 'x', callId: 'k', name: 'read_file', only: 'home', output: 'TOKEN=abcdefgh12' };
+const led = [{ type: 'user', id: 'a', text: 'go' }, { type: 'assistant', id: 'b', text: '', by: { key: 'lead' }, calls: [{ id: 'c', name: 'use_team', args: '{}' }] }, { type: 'tool', id: 'c', callId: 'c', name: 'use_team', team: card.team, output: 'It is abcdefgh12.' }];
+const stepOf = (lane, id, call) => ({ type: 'assistant', id, lane, text: '', calls: [{ id: call, name: 'read_file', args: '{}' }] });
+const told = (may, items = led) => conversation(items, 'lead', { all: [...led, stepOf('x', 's', 'k'), PRIVATE], may }).map((m) => `${m.role}: ${m.text.split('\n')[0]}`);
+same('a report for the service that may know it', told(() => true).at(-1), 'tool: It is abcdefgh12.');
+same('a report for another service', told((only) => only !== 'home').at(-1), 'tool: It is ••••.');
+same('a team that was not called as a tool comes as a message', told(() => true, [led[0], { ...led[2], free: true }]), ['user: go']);
+same('and with everything in it', conversation([led[0], { ...led[2], free: true }], 'lead')[0].text.startsWith('go\n\nIt is abcdefgh12.\n\n[From the app: every step behind these reports is in the log'), true);
+same('the log says whose step it was', /^### Step 1\n[\s\S]*### Step 2 \(part 1, A\)\n[\s\S]*TOKEN=abcdefgh12/.test(lookBack([...led, stepOf('x', 's', 'k'), PRIVATE], { from: 1, to: 2 })), true);
+same('and keeps keys back', lookBack([...led, stepOf('x', 's', 'k'), PRIVATE], { from: 1, to: 2 }, { may: (only) => only !== 'home' }).includes('abcdefgh12'), false);
+same('one part knows the others', /Your part:\n\ngo\n\nThese parts are not yours:\n- B: stay\n/.test(partText([{ name: 'A', work: 'go' }, { name: 'B', work: 'stay' }], 0)), true);
+same('alone there are no others', partText([{ name: 'A', work: 'go' }], 0).includes('not yours'), false);
 
 // ---------- the log: every step, to its last character ----------
 
