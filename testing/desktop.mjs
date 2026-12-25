@@ -24,7 +24,8 @@ const PORT = 8779;
 const base = realpathSync.native(mkdtempSync(path.join(os.tmpdir(), 'planaria-desktop-')));
 const slashes = (p) => p.replaceAll('\\', '/');
 const folder = (name) => { const dir = path.join(base, name); mkdirSync(dir, { recursive: true }); return dir; };
-const [home, data, one, two, bin] = ['home', 'data', 'first project', 'second', 'bin'].map(folder);
+const NAME = 'first pr\u00fcfung \u8ba1\u5212'; // people have such names, and Windows has its own ideas about them
+const [home, data, one, two, bin] = ['home', 'data', NAME, 'second', 'bin'].map(folder);
 writeFileSync(path.join(one, 'notes.txt'), 'hello from the disk\n');
 // Stands in for Claude Code, so that its connector is fetched and started. It cannot do more than say its version.
 if (WINDOWS) writeFileSync(path.join(bin, 'claude.cmd'), '@echo 9.9.9\r\n'); else { writeFileSync(path.join(bin, 'claude'), '#!/bin/sh\necho 9.9.9\n'); chmodSync(path.join(bin, 'claude'), 0o755); }
@@ -47,11 +48,11 @@ const test = async (name, job) => {
   console.log(`${why ? 'FAIL' : 'pass'}  ${name} (${Date.now() - began} ms)${why ? `  ->  ${why}` : ''}`);
 };
 
-let app; let page; let main; const left = []; const errors = [];
+let app; let page; let main = 0; const left = []; const errors = [];
 const see = (id) => page.getByTestId(id);
 async function start(...more) {
   app = await electron.launch({ executablePath: program, args: args(...more), env, cwd: home, timeout: 30_000 });
-  main = app.process();
+  main = await app.evaluate(() => process.pid); // not app.process(), which is a shell around it on Windows
   page = await app.firstWindow();
   page.setDefaultTimeout(10_000);
   page.on('request', (r) => { if (!r.url().startsWith(`http://localhost:${PORT}/`) && !/^(blob|data):/.test(r.url())) left.push(r.url()); });
@@ -73,14 +74,14 @@ const pill = (name) => until(async () => (await see('pill-folder').innerText()).
 
 await test('the app opens with access to files, and with the folder it was given', async () => {
   await start(one);
-  await pill('first project');
+  await pill(NAME);
   same(await see('locked').count(), 0, 'locked');
   same(await see('dialog').count(), 0, 'questions');
   same(page.url(), `http://localhost:${PORT}/`, 'address');
   same(JSON.parse(await local('read', { root: one, path: 'notes.txt' })).text, 'hello from the disk\n', 'a file');
 });
 await test('commands run, and know nothing of Electron', async () => {
-  same(await command('echo "in $(basename "$PWD")"; env | cut -d= -f1 | grep -ciE "electron|planaria"'), 'in first project\n0', 'output');
+  same(await command('echo "in $(basename "$PWD")"; env | cut -d= -f1 | grep -ciE "electron|planaria"'), `in ${NAME}\n0`, 'output');
 });
 await test('npm and a connector work without Node.js', async () => {
   const got = await local('agent', { what: 'models', agent: 'claude' });
@@ -113,7 +114,7 @@ await test('links open in the browser, and the window stays where it is', async 
 await test('opening the app again with a folder uses the window that is there', async () => {
   const again = spawn(program, args(one), { env, stdio: 'ignore' });
   await new Promise((resolve) => { again.on('exit', resolve); });
-  await pill('first project');
+  await pill(NAME);
   same(app.windows().length, 1, 'windows');
 });
 await test('a server that stops is started again, and the page goes on', async () => {
@@ -135,7 +136,7 @@ await test('what is left running ends with the app, and the next start goes on w
   const beat = path.join(one, 'beat.txt'); // written again and again, as long as it runs
   has(await local('start', { root: one, command: "bash -c 'while sleep 0.2; do date > beat.txt; done' & wait" }), '"running":true', 'a background program');
   await until(() => existsSync(beat), 'the background program');
-  const pids = [await server(), main.pid];
+  const pids = [await server(), main];
   await app.evaluate(() => { globalThis.answer = 0; });
   await close();
   await until(() => !pids.some(alive), 'the app and its server to end');
@@ -144,19 +145,19 @@ await test('what is left running ends with the app, and the next start goes on w
   await wait(800);
   same(existsSync(beat), false, 'something still runs');
   await start();
-  await pill('first project');
+  await pill(NAME);
   same(await see('locked').count(), 0, 'locked');
 });
 await test('the server ends too when the app is killed', async () => {
   const pid = await server();
-  main.kill('SIGKILL');
+  process.kill(main, 'SIGKILL');
   await until(() => !alive(pid), 'the server to end');
   await until(async () => !await open(), 'the port to be free');
 });
 await test('another program on the port is never opened as the app', async () => {
   let [called, asked] = [0, 0];
   const other = createServer((_, res) => { asked++; res.end('<title>not Planaria</title>'); }).on('connection', () => { called++; });
-  await new Promise((resolve) => { other.listen(PORT, '127.0.0.1', resolve); });
+  await new Promise((resolve, reject) => { other.on('error', reject).listen(PORT, '127.0.0.1', resolve); });
   const mine = folder('other data');
   const child = spawn(program, [`--user-data-dir=${mine}`], { env: { ...env, PLANARIA_HIDDEN: '1' }, stdio: ['ignore', 'ignore', 'pipe'] }); // Playwright cannot hold a window that stays empty
   let said = '';
@@ -169,7 +170,7 @@ await test('another program on the port is never opened as the app', async () =>
 await test('nothing left this computer, and the page had no errors', () => { same(left.join('\n'), '', 'requests'); same(errors.join('\n'), '', 'errors'); });
 
 if (failed) { try { console.log(`--- the server said last ---\n${readFileSync(path.join(data, 'server.log'), 'utf8').slice(-1500)}`); } catch { /* it said nothing */ } }
-if (main && alive(main.pid)) main.kill('SIGKILL');
+if (main && alive(main)) process.kill(main, 'SIGKILL');
 await wait(300);
 try { rmSync(base, { recursive: true, force: true, maxRetries: 10 }); } catch (e) { console.log(`${base} could not be deleted: ${e.code}`); }
 console.log(failed ? `${failed} failed` : 'all passed');
