@@ -55,7 +55,7 @@ certutil -hashfile Planaria-windows-x64.exe SHA256      # Windows
 
 Nothing updates itself, and nothing asks in the background whether there is something newer. Your conversations stay when you update.
 
-- **App:** menu **Help**, then **Look for a Newer Version**. On a Mac, quit Planaria and drag the new one over the old one. On Windows, open the new installer, and it closes the running app itself. On Windows the menu shows up when you press Alt.
+- **App:** menu **Help**, then **Look for a Newer Version**. On a Mac, quit Planaria and drag the new one over the old one. On Windows, open the new installer. If Planaria is open, it asks first and then closes it. On Windows the menu shows up when you press Alt.
 - **Command:** type the same `npm install` line again. The next `planaria .` starts the new version. If a command or an agent is still at work in the old one, it tells you, and `planaria restart` switches at once.
 
 You can see your version at the bottom of **Settings**. [What changed in each version](https://github.com/ChinmayaThakral/planaria/blob/main/CHANGELOG.md).

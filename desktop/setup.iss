@@ -22,9 +22,9 @@ UninstallDisplayIcon={app}\Planaria.exe
 UninstallDisplayName=Planaria
 Compression=lzma2/max
 SolidCompression=yes
-; First the app is asked to close, see session-end in main.js. What does not answer is closed after a while.
-CloseApplications=force
-RestartApplications=no
+; Windows would end every program that looks at one of these files just then, be it a virus scanner. So only the app itself
+; is closed, see below.
+CloseApplications=no
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
@@ -51,3 +51,54 @@ Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\Planaria\command
 
 [Run]
 Filename: "{app}\Planaria.exe"; Description: "{cm:LaunchProgram,Planaria}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+const
+  StillOpen = 'Planaria is still open, or another program uses its files. Close it, then start this again.';
+
+// Nobody can write to a program that runs, or that somebody reads.
+function InUse(const Name: String): Boolean;
+var
+  F: TFileStream;
+begin
+  Result := FileExists(Name);
+  if Result then
+    try
+      F := TFileStream.Create(Name, fmOpenReadWrite or fmShareExclusive);
+      F.Free;
+      Result := False;
+    except
+    end;
+end;
+
+function Closed(const Silent: Boolean): Boolean;
+var
+  Name: String;
+  Code, I: Integer;
+begin
+  Name := ExpandConstant('{app}\Planaria.exe');
+  Result := not InUse(Name);
+  if Result then exit;
+  if not Silent then
+    if MsgBox('Planaria is open, and it has to close for this. What is at work in it stops, and what is written so far is kept. Close it now?', mbConfirmation, MB_YESNO) <> IDYES then exit;
+  Exec(Name, '--quit', '', SW_SHOWNORMAL, ewWaitUntilTerminated, Code);
+  for I := 1 to 300 do
+  begin
+    Result := not InUse(Name);
+    if Result then exit;
+    Sleep(100);
+  end;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  if not Closed(WizardSilent) then Result := StillOpen;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep <> usUninstall then exit;
+  if Closed(UninstallSilent) then exit;
+  SuppressibleMsgBox(StillOpen, mbError, MB_OK, IDOK);
+  Abort;
+end;

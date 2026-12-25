@@ -137,7 +137,7 @@ function createWindow() {
   const { webContents: contents } = win;
   win.on('close', () => { remember({ ...win.getNormalBounds(), maximized: win.isMaximized() }); });
   win.on('closed', () => { win = null; });
-  win.on('session-end', () => { ending = true; app.quit(); }); // Windows shuts down, or the installer of a newer version needs these files
+  win.on('session-end', quitNow); // Windows shuts down
   win.on('focus', () => { if (!MAC) win.flashFrame(false); });
   contents.on('will-prevent-unload', (e) => {
     const go = ending || dialog.showMessageBoxSync(win, { type: 'question', message: 'A reply is still being written. Stop it?', detail: 'What is there so far is kept.', buttons: ['Stop it', 'Keep working'], defaultId: 1, cancelId: 1 }) === 0;
@@ -204,9 +204,17 @@ function setMenu() {
 
 // ---------- the life of the app ----------
 
+// Without a question. What a model has written so far is kept.
+function quitNow() { ending = true; app.quit(); }
+const QUIT = '--quit'; // how the installer of another version asks, because it needs these files, see setup.iss
 const folderIn = (args, from) => { const given = args.slice(1).filter((a) => !a.startsWith('-')).map((a) => path.resolve(from, a)); return given.find(isFolder) || ''; };
 app.on('open-file', (e, file) => { e.preventDefault(); openFolder(file); }); // dropped on the icon in the Dock
-app.on('second-instance', (_, args, from) => { if (win?.isMinimized()) win.restore(); win?.focus(); openFolder(folderIn(args, from)); });
+app.on('second-instance', (_, args, from) => {
+  if (args.includes(QUIT)) { quitNow(); return; }
+  if (win?.isMinimized()) win.restore();
+  win?.focus();
+  openFolder(folderIn(args, from));
+});
 app.on('window-all-closed', () => app.quit());
 app.on('will-quit', (e) => {
   if (!server) return;
@@ -215,7 +223,7 @@ app.on('will-quit', (e) => {
   endServer().then(() => app.quit());
 });
 
-if (!app.requestSingleInstanceLock()) app.quit();
+if (!app.requestSingleInstanceLock() || process.argv.includes(QUIT)) app.quit();
 else {
   mkdirSync(DATA, { recursive: true, mode: 0o700 });
   if (HIDDEN && MAC) app.setActivationPolicy('accessory'); // not in the Dock either

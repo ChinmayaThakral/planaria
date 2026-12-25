@@ -107,6 +107,7 @@ jobs:
           (Get-Item 'HKCU:\Software\Classes\Directory\shell\Planaria\command').GetValue('')
       - name: Install it over a running one, as for an update
         if: runner.os == 'Windows'
+        timeout-minutes: 5
         shell: pwsh
         run: |
           Start-Process $env:APP
@@ -115,7 +116,7 @@ jobs:
           "running: $((Get-Process Planaria).Count) processes"
           $log = "$env:RUNNER_TEMP\update.log"
           $began = Get-Date
-          $setup = Start-Process ".\$env:FILE" '/VERYSILENT', '/TASKS=foldermenu', "/LOG=$log" -PassThru
+          $setup = Start-Process ".\$env:FILE" '/VERYSILENT', '/SUPPRESSMSGBOXES', '/TASKS=foldermenu', "/LOG=$log" -PassThru
           $null = $setup.Handle # or its exit code is not known later
           $ended = $setup.WaitForExit(120000)
           $left = @(Get-Process Planaria -ErrorAction SilentlyContinue).Count
@@ -125,11 +126,15 @@ jobs:
         shell: bash
       - run: PLANARIA_APP="$APP" npm test
         shell: bash
-      - name: Remove it again
+      - name: Remove it again while it runs
         if: runner.os == 'Windows'
+        timeout-minutes: 5
         shell: pwsh
         run: |
-          Start-Process "$env:LOCALAPPDATA\Programs\Planaria\unins000.exe" '/VERYSILENT' -Wait
+          Start-Process $env:APP
+          for ($i = 0; $i -lt 300 -and -not (Get-NetTCPConnection -LocalPort 8769 -State Listen -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 200 }
+          Start-Sleep 3
+          Start-Process "$env:LOCALAPPDATA\Programs\Planaria\unins000.exe" '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
           for ($i = 0; $i -lt 50 -and (Test-Path "$env:LOCALAPPDATA\Programs\Planaria"); $i++) { Start-Sleep -Milliseconds 200 }
           if (Test-Path "$env:LOCALAPPDATA\Programs\Planaria") { Get-ChildItem -Recurse "$env:LOCALAPPDATA\Programs\Planaria" | Select-Object -First 20 FullName; exit 1 }
           if (Test-Path 'HKCU:\Software\Classes\Directory\shell\Planaria') { 'The menu entry is still there.'; exit 1 }
