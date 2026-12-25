@@ -10,7 +10,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        include:
+          - { os: ubuntu-latest, browser: chromium }
+          - { os: macos-latest, browser: chromium }
+          - { os: ubuntu-latest, browser: firefox }
+          - { os: macos-latest, browser: webkit } # the engine of Safari
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -24,9 +28,10 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm audit --audit-level=high
       - run: npm run check
-      - run: npm install --no-save --ignore-scripts playwright && npx playwright install --with-deps chromium
+      - run: npm install --no-save --ignore-scripts playwright && npx playwright install --with-deps ${{ matrix.browser }}
       # The tests run on the package that people install, so a file missing from it is noticed here.
       - run: npm run package
       - run: npm test
         env:
           PLANARIA_DIST: '1'
+          PLANARIA_BROWSER: ${{ matrix.browser }}

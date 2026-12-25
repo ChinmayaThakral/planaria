@@ -1,11 +1,13 @@
 // Runs the browser tests from start to finish:   npm test
 // Needs a production build (npm run build), Python 3, and Playwright (npm install --no-save playwright).
-// With PLANARIA_DIST=1 it tests the package that people install instead (npm run package).
+// With PLANARIA_DIST=1 it tests the package that people install instead (npm run package), and with
+// PLANARIA_BROWSER=firefox or webkit it uses the engine of Firefox or Safari.
 // Everything happens on port 8767 with a pretend model, so your own sessions and money are never touched.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
+import { get } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -16,11 +18,12 @@ const shots = process.env.PLANARIA_SHOTS;
 
 const packaged = Boolean(process.env.PLANARIA_DIST);
 if (!existsSync(path.join(root, packaged ? 'dist' : '.next', 'BUILD_ID'))) { console.error(`Run "npm run ${packaged ? 'package' : 'build'}" first.`); process.exit(2); }
-let chromium;
+const engine = process.env.PLANARIA_BROWSER || 'chromium';
+let launcher;
 for (const base of [import.meta.url, ...(process.env.NODE_PATH || '').split(':').filter(Boolean).map((p) => `${p}/`)]) {
-  try { ({ chromium } = createRequire(base)('playwright')); break; } catch { /* try the next place */ }
+  try { launcher = createRequire(base)('playwright')[engine]; break; } catch { /* try the next place */ }
 }
-if (!chromium) { console.error('Playwright is not installed. Run "npm install --no-save playwright && npx playwright install chromium", or run the tests by hand as the README explains.'); process.exit(2); }
+if (!launcher) { console.error(`Playwright is not installed. Run "npm install --no-save playwright && npx playwright install ${engine}", or run the tests by hand as the README explains.`); process.exit(2); }
 
 const children = [];
 const start = (cmd, args, env = {}) => { const c = spawn(cmd, args, { cwd: root, env: { ...process.env, ...env }, stdio: ['ignore', 'ignore', 'inherit'], detached: true }); children.push(c); return c; };
@@ -29,22 +32,28 @@ const stop = () => { for (const c of children) { try { process.kill(-c.pid, 'SIG
 const history = mkdtempSync(path.join(os.tmpdir(), 'planaria-history-')); // stands in for your home folder, where Claude Code keeps its sessions
 process.on('exit', () => { stop(); rmSync(history, { recursive: true, force: true }); });
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(1));
-const up = async (url) => { for (let i = 0; i < 100; i++) { try { await fetch(url); return; } catch { await new Promise((r) => { setTimeout(r, 200); }); } } throw new Error(`${url} did not start`); };
+// Not with fetch, which can end the whole program while a server stops (see bin/planaria.mjs).
+const answers = (url) => new Promise((resolve) => { get(url, (res) => { res.destroy(); resolve(true); }).on('error', () => resolve(false)); });
+const up = async (url) => { for (let i = 0; i < 100; i++) { if (await answers(url)) return; await new Promise((r) => { setTimeout(r, 200); }); } throw new Error(`${url} did not start`); };
 
 start('python3', ['-I', path.join(here, 'mock_server.py'), String(MOCK)], { PLANARIA_HISTORY: history });
 const app = serve({ PLANARIA_TESTING: '1', PLANARIA_HISTORY: history, PLANARIA_HOME: path.join(history, 'home'), PLANARIA_CHATGPT_AUTH: `http://127.0.0.1:${MOCK}/chatgpt`, PLANARIA_CHATGPT_API: `http://127.0.0.1:${MOCK}/plan`, PLANARIA_SEARCH_URL: `http://127.0.0.1:${MOCK}/search`, NEXT_TELEMETRY_DISABLED: '1' });
 await up(`http://127.0.0.1:${MOCK}/log`);
 await up('http://127.0.0.1:8767/');
 
-const browser = await chromium.launch();
+const browser = await launcher.launch();
 const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
 const problems = [];
+const DROPPED = /Failed to load resource|ERR_|Cross-Origin Request Blocked.*did not succeed|restricted network port/; // a connection that a test cut off, in the words of each browser
+const watch = (p) => p.on('request', (r) => { if (!/^(http:\/\/(localhost|127\.0\.0\.1):|blob:|data:)/.test(r.url())) problems.push(`This left the computer: ${r.url()}`); });
+watch(page);
 page.on('pageerror', (e) => problems.push(e.message));
-page.on('console', (m) => { const t = m.text(); if (/^(pass|FAIL) |tests passed$/.test(t)) console.log(t); else if (m.type() === 'error' && !/Failed to load resource|ERR_/.test(t)) problems.push(t); });
+page.on('console', (m) => { const t = m.text(); if (/^(pass|FAIL) |tests passed$/.test(t)) console.log(t); else if (m.type() === 'error' && !DROPPED.test(t)) problems.push(t); });
 const runner = readFileSync(path.join(here, 'runner.js'), 'utf8');
 const only = process.argv[2] ? `window.__planariaOnly = new RegExp(${JSON.stringify(process.argv[2])}, 'i');` : '';
-const inject = () => page.evaluate(`${only}\n${runner}`).catch(() => {});
-page.on('load', inject);
+// Before anything of the app runs: it asks for its models as soon as the page opens, and that must reach the pretend
+// service. The frames in the page are left alone.
+await page.addInitScript({ content: `if (window === window.top) {\n${only}\n${runner}\n}` });
 await page.goto('http://localhost:8767/');
 const limit = Date.now() + 15 * 60_000;
 let result;
@@ -65,14 +74,14 @@ process.exit(result?.done && !failed.length && !problems.length ? 0 : 1);
 async function withPass() {
   const pass = randomBytes(24).toString('base64url');
   process.kill(-app.pid, 'SIGTERM');
-  for (let i = 0; i < 300 && await fetch('http://127.0.0.1:8767/').then(() => true, () => false); i++) await new Promise((r) => { setTimeout(r, 100); });
+  for (let i = 0; i < 300 && await answers('http://127.0.0.1:8767/'); i++) await new Promise((r) => { setTimeout(r, 100); });
   serve({ PLANARIA_PASS: pass, NEXT_TELEMETRY_DISABLED: '1' });
   await up('http://127.0.0.1:8767/');
   const post = (body, headers = {}) => fetch('http://localhost:8767/api/local', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Planaria': '1', ...headers }, body: JSON.stringify(body) });
   const check = (name, ok) => { console.log(`${ok ? 'pass' : 'FAIL'}  ${name}`); if (!ok) failed.push(name); };
   check('with a pass set, other programs on this computer are refused', (await post({ op: 'procs' })).status === 403 && (await post({ op: 'procs' }, { 'X-Planaria-Pass': 'wrong' })).status === 403 && (await post({ op: 'code' })).status === 403);
   const { code } = await (await post({ op: 'code' }, { 'X-Planaria-Pass': pass })).json();
-  const visit = async (address) => { const p = await (await browser.newContext()).newPage(); await p.goto(address); await p.getByTestId('app').waitFor(); await p.waitForTimeout(800); const locked = await p.getByTestId('locked').count(); return { locked: locked > 0, url: p.url() }; };
+  const visit = async (address) => { const p = await (await browser.newContext()).newPage(); watch(p); await p.goto(address); await p.getByTestId('app').waitFor(); await p.waitForTimeout(800); const locked = await p.getByTestId('locked').count(); return { locked: locked > 0, url: p.url() }; };
   check('a browser that was opened by hand is told how to get in', (await visit('http://localhost:8767/')).locked);
   const first = await visit(`http://localhost:8767/#code=${code}`);
   check('the one-time code lets a browser in and leaves the address bar', !first.locked && !first.url.includes(code));

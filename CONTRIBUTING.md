@@ -25,6 +25,7 @@ You need Node.js 20.9 or newer, and Python 3 for the tests.
     npm run build && npm test                                             # every browser test, about four minutes
     node testing/run.mjs "some words"                                     # only the tests whose name matches
     npm run package && PLANARIA_DIST=1 npm test                           # the same tests on the package people install
+    PLANARIA_BROWSER=firefox npm test                                     # the same in another engine; webkit is Safari's
 
 The tests start a pretend model service and a pretend agent, use the ports 8767 and 8768, and never
 touch your sessions, keys or money. They refuse to run anywhere else.
