@@ -30,8 +30,10 @@ Fixed:
   one. It holds all of them now, and long ones can be read to the last character.
 - A reply that was cut off without an error message counted as finished.
 - The first start shows what is on your computer already, such as Ollama or Claude Code, and one click connects it.
+- Menus work with the arrow keys, and a screen reader hears when something waits for you and when an answer is there.
 - Conversations with thousands of messages were slow to open, and with a small model each request could take seconds or
   longer to put together. Both take a moment now, and the page draws the latest messages first.
+- An answer of the local server that was cut off counted as an empty one, and could end the page.
 - When the disk was full, saving a file destroyed what was in it. The old text stays now.
 - In a folder with more than 60,000 files, a search could say that nothing was found without having looked everywhere.
 - A file pattern with many stars could stop the local server.

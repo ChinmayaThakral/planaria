@@ -36,7 +36,7 @@ export function Dialog({ title, children, wide }) {
   const box = useRef(null);
   useEffect(() => {
     const before = document.activeElement;
-    (box.current.querySelector('[autofocus], input:not([type=hidden]), button:not(.dialog-close)') || box.current).focus();
+    (box.current.querySelector('[autofocus], input:not([type=hidden]), button:not(.dialog-close)') || box.current.querySelector('.dialog-body')).focus();
     return () => before?.focus?.({ preventScroll: true });
   }, []);
   const keepIn = (e) => {
@@ -49,7 +49,7 @@ export function Dialog({ title, children, wide }) {
     <div className="backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) core.closeDialog(); }}>
       <div className={wide ? 'dialog wide' : 'dialog'} ref={box} role="dialog" aria-modal="true" aria-label={title} data-testid="dialog" onKeyDown={keepIn} tabIndex={-1}>
         <header><h2>{title}</h2><button className="icon-button dialog-close" onClick={core.closeDialog} aria-label="Close" data-testid="dialog-close"><Icon name="x" /></button></header>
-        <div className="dialog-body">{children}</div>
+        <div className="dialog-body" tabIndex={0}>{children}</div>
       </div>
     </div>
   );

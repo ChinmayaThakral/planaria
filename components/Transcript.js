@@ -58,9 +58,20 @@ export default function Transcript({ s }) {
           {r.working ? <Working r={r} s={s} /> : r.watching ? <Elsewhere /> : <GoesOn s={s} />}
         </div>
       </div>
+      <Aloud s={s} r={r} />
       {away && <button className="jump" onClick={jump} data-testid="jump"><Icon name="down" />Latest</button>}
     </div>
   );
+}
+
+// For people who hear the page instead of seeing it: that something waits for them, and that an answer is there.
+function Aloud({ s, r }) {
+  const worked = useRef(false);
+  if (r.working) worked.current = true;
+  const [first] = r.waiting.keys();
+  const asks = first && s.items.find((it) => it.id === first);
+  const end = !r.working && worked.current && core.lineOf(s).findLast((it) => it.type === 'assistant' && it.text);
+  return <p className="unseen" role="status" data-testid="aloud">{asks ? `Waiting for you: ${asks.ask?.question || asks.question?.question || ''}` : end ? `${end.by?.name || 'The model'} has answered.` : ''}</p>;
 }
 
 // Between a switch and the next message: what the model you picked will get.
@@ -86,7 +97,7 @@ function Working({ r, s }) {
   const live = core.lineOf(s).at(-1);
   const change = core.handingOver(s);
   const what = r.status || (change ? `${change.from} finishes this step, then ${change.to} goes on` : '') || (live?.team ? 'The team is at work' : '') || (live?.type === 'tool' && live.status === 'running' && !live.show && core.mustWait() ? 'Working, or waiting until one of your other sessions is done' : '') || (live?.writing ? `Preparing ${TOOLS[live.writing.name]?.does[0].toLowerCase() || 'a step'}${live.writing.size > 400 ? ` (${(live.writing.size / 1000).toFixed(1)}k characters)` : ''}` : live?.type === 'assistant' && live.live && live.thinking && !live.text ? 'Thinking' : r.planning ? 'Planning' : 'Working');
-  return <div className="working" data-testid="working" role="status"><Mark size={18} busy /><span>{what}</span><span className="quiet">{secs < 60 ? `${secs}s` : `${Math.floor(secs / 60)}m ${secs % 60}s`}</span></div>;
+  return <div className="working" data-testid="working" role="status"><Mark size={18} busy /><span>{what}</span><span className="quiet" aria-hidden="true">{secs < 60 ? `${secs}s` : `${Math.floor(secs / 60)}m ${secs % 60}s`}</span></div>;
 }
 
 const Item = memo(function Item(props) {
@@ -242,7 +253,7 @@ function Approval({ it, sid }) {
   const answer = (a) => core.answerAsk(sid, it.id, a);
   return (
     <section className="approval" data-testid="approval" data-tool={it.name} aria-label="Needs your approval">
-      <h3>{ask.question}</h3>
+      <h2>{ask.question}</h2>
       {ask.purpose && <p className="quiet">The model says: {ask.purpose}</p>}
       {ask.kind === 'command' && <pre className="command" data-testid="approval-detail">{ask.command}</pre>}
       {ask.kind === 'address' && <pre className="command" data-testid="approval-detail">{ask.url}</pre>}
@@ -269,7 +280,7 @@ function Question({ it, sid }) {
   const submit = (e) => { e.preventDefault(); const all = [...picked, own.trim()].filter(Boolean); if (all.length) reply(all.join(', ')); };
   return (
     <section className="approval" data-testid="question" aria-label="The model has a question">
-      <h3>{question}</h3>
+      <h2>{question}</h2>
       {core.rt(sid).watching && <p className="hint">The answer has to come from the window that is at work.</p>}
       <div className="options">{options.map((o) => <button key={o} className={picked.includes(o) ? 'option on' : 'option'} data-testid="question-option" aria-pressed={multiple ? picked.includes(o) : undefined} onClick={() => toggle(o)}>{o}</button>)}</div>
       <form className="own-answer" onSubmit={submit}><input value={own} onChange={(e) => setOwn(e.target.value)} placeholder="Or type your own answer" data-testid="question-own" aria-label="Your own answer" /><button className="button primary" data-testid="question-send" disabled={!picked.length && !own.trim()}>Answer</button><button type="button" className="button" onClick={() => reply('')}>Skip</button></form>

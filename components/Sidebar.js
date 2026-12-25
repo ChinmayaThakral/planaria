@@ -1,7 +1,8 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import * as core from '../lib/core.js';
 import { Icon, Mark } from './icons.js';
+import { useMenuKeys } from './ModelPicker.js';
 
 export default function Sidebar() {
   const { state } = core;
@@ -31,6 +32,12 @@ export default function Sidebar() {
   );
 }
 
+function RowMenu({ children }) {
+  const box = useRef(null);
+  useMenuKeys(box);
+  return <div className="menu row-menu" role="menu" ref={box}>{children}</div>;
+}
+
 function Row({ s }) {
   const [editing, setEditing] = useState(false);
   const { state } = core;
@@ -51,13 +58,13 @@ function Row({ s }) {
       </button>
       <button className="icon-button row-more" data-testid="row-menu" aria-label={`Options for ${s.title}`} aria-expanded={state.ui.menu === menu} onClick={() => core.toggleMenu(menu)}><Icon name="dots" /></button>
       {state.ui.menu === menu && (
-        <div className="menu row-menu" role="menu">
+        <RowMenu>
           <button role="menuitem" data-testid="row-rename" onClick={act(() => setEditing(true))}><Icon name="pencil" />Rename</button>
           <button role="menuitem" data-testid="row-pin" onClick={act(() => core.changeSession(s.id, { pinned: !s.pinned }))}><Icon name="pin" />{s.pinned ? 'Unpin' : 'Pin'}</button>
           <button role="menuitem" data-testid="row-duplicate" onClick={act(() => core.duplicate(s.id))}><Icon name="copy" />Duplicate, to try another model</button>
           <button role="menuitem" data-testid="row-archive" onClick={act(() => core.archive(s.id, !s.archived))}><Icon name="archive" />{s.archived ? 'Move back' : 'Archive'}</button>
           <button role="menuitem" className="danger" data-testid="row-delete" onClick={() => core.openDialog('confirm-delete', { id: s.id })}><Icon name="trash" />Delete</button>
-        </div>
+        </RowMenu>
       )}
     </div>
   );

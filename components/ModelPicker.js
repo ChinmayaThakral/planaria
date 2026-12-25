@@ -12,10 +12,30 @@ const place = (el) => {
   if (right > window.innerWidth - 8) el.style.left = `${el.offsetLeft - (right - window.innerWidth + 8)}px`;
 };
 
+// A menu by keyboard: the focus goes into it, the arrow keys move it, and when the menu closes it goes back to the button
+// that opened it. Else the keyboard would start at the top of the page again.
+export function useMenuKeys(box) {
+  useLayoutEffect(() => {
+    const el = box.current;
+    const focus = (x) => x?.focus({ preventScroll: true });
+    if (el.getAttribute('role') === 'menu') focus(el.querySelector('[aria-checked="true"]') || el.querySelector('button'));
+    const keys = (e) => {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (!step || ['number', 'range', 'select-one', 'textarea'].includes(e.target.type)) return; // the arrows mean something else there
+      e.preventDefault();
+      const all = [...el.querySelectorAll('button:not(:disabled), input')];
+      all.at((all.indexOf(document.activeElement) + step) % all.length)?.focus();
+    };
+    el.addEventListener('keydown', keys);
+    return () => { el.removeEventListener('keydown', keys); if (el.contains(document.activeElement)) focus(el.parentElement?.querySelector('[aria-expanded]')); };
+  }, [box]);
+}
+
 // A menu that opens upwards and stays inside the window, also when the window gets smaller.
 export function Above({ className = '', ...rest }) {
   const box = useRef(null);
   useLayoutEffect(() => place(box.current));
+  useMenuKeys(box);
   useEffect(() => {
     const again = () => { Object.assign(box.current.style, { left: '', maxHeight: '' }); place(box.current); };
     window.addEventListener('resize', again);

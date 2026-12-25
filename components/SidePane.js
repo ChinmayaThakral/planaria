@@ -10,11 +10,13 @@ const TABS = [['files', 'Files'], ['changes', 'Changes'], ['preview', 'Preview']
 
 export default function SidePane({ s }) {
   const { tab } = core.state.ui;
+  const wide = (px) => core.setSetting('paneWidth', Math.round(Math.min(Math.max(px, 320), window.innerWidth * 0.7)));
+  const nudge = (e) => { const by = { ArrowLeft: 24, ArrowRight: -24 }[e.key]; if (by) { e.preventDefault(); wide(core.state.settings.paneWidth + by); } };
   const drag = (e) => {
     e.preventDefault();
     const from = e.clientX;
     const width = core.state.settings.paneWidth;
-    const move = (m) => core.setSetting('paneWidth', Math.round(Math.min(Math.max(width + from - m.clientX, 320), window.innerWidth * 0.7)));
+    const move = (m) => wide(width + from - m.clientX);
     const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); document.body.classList.remove('dragging'); };
     document.body.classList.add('dragging');
     addEventListener('pointermove', move);
@@ -22,9 +24,9 @@ export default function SidePane({ s }) {
   };
   return (
     <aside className="pane" data-testid="pane" aria-label="Side pane">
-      <div className="pane-grip" onPointerDown={drag} role="separator" aria-orientation="vertical" aria-label="Resize" />
-      <div className="tabs" role="tablist">
-        {TABS.map(([id, name]) => <button key={id} role="tab" aria-selected={tab === id} data-testid={`tab-${id}`} onClick={() => { core.openPane(id); if (id === 'context') core.measureContext(s); }}>{name}</button>)}
+      <div className="pane-grip" onPointerDown={drag} onKeyDown={nudge} tabIndex={0} role="separator" aria-orientation="vertical" aria-label="Width of the side pane" aria-valuenow={core.state.settings.paneWidth} aria-valuemin={320} />
+      <div className="tabs">
+        <div role="tablist" aria-label="Side pane">{TABS.map(([id, name]) => <button key={id} role="tab" aria-selected={tab === id} data-testid={`tab-${id}`} onClick={() => { core.openPane(id); if (id === 'context') core.measureContext(s); }}>{name}</button>)}</div>
         <button className="icon-button" onClick={() => core.ui({ pane: false })} aria-label="Close side pane" data-testid="pane-close"><Icon name="x" /></button>
       </div>
       <div className="pane-body" key={s.id} role="tabpanel">

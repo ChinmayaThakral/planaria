@@ -64,12 +64,12 @@ export default function Composer({ s }) {
       {s.goal && <Goal s={s} idle={!r.working && !r.watching} input={input} />}
       <div className="composer" data-testid="composer" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); attach([...e.dataTransfer.files]); }}>
         {options.length > 0 && (
-          <div className="menu above" role="listbox" data-testid={files ? 'file-menu' : 'slash-menu'}>
-            {options.map((o, i) => <button key={o.name || o} role="option" aria-selected={i === pick} className={i === pick ? 'on' : ''} data-testid="menu-option" onMouseEnter={() => setAt(i)} onMouseDown={(e) => { e.preventDefault(); choose(o); }}>{o.name ? <><span className="mono">/{o.name}</span><span className="quiet">{o.about}</span></> : <><Icon name="file" size={14} /><span className="mono">{o}</span></>}</button>)}
+          <div className="menu above" role="listbox" id="suggestions" aria-label={files ? 'Files' : 'Commands'} data-testid={files ? 'file-menu' : 'slash-menu'}>
+            {options.map((o, i) => <button key={o.name || o} id={`suggestion-${i}`} role="option" aria-selected={i === pick} className={i === pick ? 'on' : ''} data-testid="menu-option" onMouseEnter={() => setAt(i)} onMouseDown={(e) => { e.preventDefault(); choose(o); }}>{o.name ? <><span className="mono">/{o.name}</span><span className="quiet">{o.about}</span></> : <><Icon name="file" size={14} /><span className="mono">{o}</span></>}</button>)}
           </div>
         )}
         {images.length > 0 && <div className="shots" data-testid="attachments">{images.map((src, i) => <span key={i} className="shot"><img src={src} alt={`Attachment ${i + 1}`} /><button className="icon-button" aria-label="Remove image" onClick={() => setImages(images.filter((_, j) => j !== i))}><Icon name="x" size={12} /></button></span>)}{seesNot && <span className="hint">This model cannot see images.</span>}</div>}
-        <textarea ref={input} rows={1} value={text} onChange={change} onKeyDown={keys} onPaste={paste} data-testid="composer-input" aria-label="Message" placeholder={r.working ? 'Add something. It is sent at the next step.' : r.watching ? 'Another window is at work here. You can send when it is done.' : 'Describe what to build or change. / for commands, @ for files'} />
+        <textarea ref={input} rows={1} value={text} onChange={change} onKeyDown={keys} onPaste={paste} data-testid="composer-input" aria-label="Message" aria-autocomplete="list" aria-controls={options.length ? 'suggestions' : undefined} aria-activedescendant={options.length ? `suggestion-${pick}` : undefined} placeholder={r.working ? 'Add something. It is sent at the next step.' : r.watching ? 'Another window is at work here. You can send when it is done.' : 'Describe what to build or change. / for commands, @ for files'} />
         <div className="composer-row">
           <button className="icon-button" onClick={() => picker.current.click()} aria-label="Attach images" title="Attach images" data-testid="attach"><Icon name="image" /></button>
           <input ref={picker} type="file" accept="image/*" multiple hidden data-testid="attach-input" onChange={(e) => { attach([...e.target.files]); e.target.value = ''; }} />
@@ -121,9 +121,9 @@ function FolderPill({ s }) {
       {s.folder && <Choice on name={s.folder.split('/').pop()} about={r.folderError || s.folder} onClick={() => core.ui({ menu: null })} />}
       {recent.map((f) => <Choice key={f} name={f.split('/').pop()} about={f} onClick={() => go(f)} />)}
       <hr />
-      <button className="choice" data-testid="open-folder" onClick={() => core.chooseFolder(s)}><span className="choice-tick"><Icon name="folder" size={14} /></span><span className="choice-name">Open a folder…</span></button>
-      {s.folder && <button className="choice" data-testid="open-claude" onClick={() => core.openDialog('claude', { folder: s.folder })}><span className="choice-tick"><Icon name="terminal" size={14} /></span><span><span className="choice-name">Continue a session from another agent…</span><span className="choice-about">Claude Code, Codex and others, with everything in it</span></span></button>}
-      {terminal && <button className="choice" data-testid="to-terminal" onClick={() => { navigator.clipboard?.writeText(terminal).then(() => core.toast('Copied. Paste it in your terminal to go on there.'), () => core.toast(terminal)); core.ui({ menu: null }); }}><span className="choice-tick"><Icon name="copy" size={14} /></span><span><span className="choice-name">Go on in the terminal</span><span className="choice-about">Copies the command for {core.provider(s.model.provider).name}</span></span></button>}
+      <button className="choice" role="menuitem" data-testid="open-folder" onClick={() => core.chooseFolder(s)}><span className="choice-tick"><Icon name="folder" size={14} /></span><span className="choice-name">Open a folder…</span></button>
+      {s.folder && <button className="choice" role="menuitem" data-testid="open-claude" onClick={() => core.openDialog('claude', { folder: s.folder })}><span className="choice-tick"><Icon name="terminal" size={14} /></span><span><span className="choice-name">Continue a session from another agent…</span><span className="choice-about">Claude Code, Codex and others, with everything in it</span></span></button>}
+      {terminal && <button className="choice" role="menuitem" data-testid="to-terminal" onClick={() => { navigator.clipboard?.writeText(terminal).then(() => core.toast('Copied. Paste it in your terminal to go on there.'), () => core.toast(terminal)); core.ui({ menu: null }); }}><span className="choice-tick"><Icon name="copy" size={14} /></span><span><span className="choice-name">Go on in the terminal</span><span className="choice-about">Copies the command for {core.provider(s.model.provider).name}</span></span></button>}
     </Pill>
   );
 }
@@ -133,7 +133,7 @@ function ModePill({ s }) {
   return (
     <Pill name="mode" icon="shield" label={mode.name} tone={s.mode === 'bypass' ? 'bad' : ''}>
       {core.MODES.map((m) => <Choice key={m.id} id={`mode-${m.id}`} on={m.id === s.mode} name={m.name} about={m.about} tone={m.id === 'bypass' ? 'danger' : ''} onClick={() => (m.id === 'bypass' && s.mode !== 'bypass' ? core.openDialog('confirm-bypass', { id: s.id }) : core.setMode(s, m.id))} />)}
-      {allowed.length > 0 && <><hr /><p className="menu-note">Always allowed in this session</p>{allowed.map((name) => <button key={name} className="choice" data-testid="disallow" onClick={() => core.disallow(s, name)}><span className="choice-tick"><Icon name="x" size={14} /></span><span className="choice-name mono">{name}</span></button>)}</>}
+      {allowed.length > 0 && <><hr /><p className="menu-note">Always allowed in this session</p>{allowed.map((name) => <button key={name} className="choice" role="menuitem" data-testid="disallow" onClick={() => core.disallow(s, name)}><span className="choice-tick"><Icon name="x" size={14} /></span><span className="choice-name mono">{name}</span></button>)}</>}
     </Pill>
   );
 }
@@ -154,7 +154,7 @@ function ContextPill({ s }) {
       {level === 'custom' && <Choice id="level-custom" on name="Your own mix" about="Set in the Context tab." onClick={() => core.ui({ menu: null })} />}
       <hr />
       {use && <p className="menu-note" data-testid="context-cost">{short(use.tokens)} of {short(use.window)} tokens now.{cost ? ` Reading that costs ${dollars(cost.full)}${cost.again < cost.full ? `, or ${dollars(cost.again)} while the service remembers it` : ''}.` : core.isOwn(s.model) ? ' Free, on your own machine.' : core.isPlan(s.model) ? " Nothing extra to pay, but it counts towards your plan's limits." : ''}</p>}
-      <button className="choice" data-testid="context-more" onClick={() => { core.ui({ menu: null }); core.openPane('context'); core.measureContext(s); }}><span className="choice-tick"><Icon name="layers" size={14} /></span><span className="choice-name">All options…</span></button>
+      <button className="choice" role="menuitem" data-testid="context-more" onClick={() => { core.ui({ menu: null }); core.openPane('context'); core.measureContext(s); }}><span className="choice-tick"><Icon name="layers" size={14} /></span><span className="choice-name">All options…</span></button>
     </Pill>
   );
 }
