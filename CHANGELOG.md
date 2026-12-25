@@ -29,6 +29,7 @@ sessions along.
 
 - After an update, `planaria .` starts the new version by itself when nothing is at work in the old one, and
   `planaria restart` does it at once.
+- When several agents of a team start in a folder with settings of its own, one yes is enough for all of them.
 
 Fixed:
 
