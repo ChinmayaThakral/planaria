@@ -27,6 +27,8 @@
   &nbsp;&middot;&nbsp;
   <a href="#questions"><b>Questions</b></a>
   &nbsp;&middot;&nbsp;
+  <a href="https://github.com/ChinmayaThakral/planaria/wiki"><b>Wiki</b></a>
+  &nbsp;&middot;&nbsp;
   <a href="CONTRIBUTING.md"><b>Contribute</b></a>
   &nbsp;&middot;&nbsp;
   <a href="README.zh-CN.md"><b>简体中文</b></a>
@@ -177,6 +179,9 @@ Windows and Linux) and connect what you have:
 
 [How to connect everything](docs/models.md), also machines in other places. In the terminal,
 `planaria stop` ends the server and all it started, and `planaria -w .` opens a window of its own.
+
+The **[wiki](https://github.com/ChinmayaThakral/planaria/wiki)** goes through all of it step by step, and helps
+[when something does not work](https://github.com/ChinmayaThakral/planaria/wiki/Troubleshooting).
 
 <div align="right"><a href="#readme-top"><sub>Back to top</sub></a></div>
 
@@ -402,6 +407,7 @@ npm run check && npm run build && npm test                            # house ru
     public/sandbox/       sealed pages for code a model wrote
     testing/              a pretend model service, a pretend agent, the browser tests
     docs/                 models, DeepSeek, context, goals and teams, bench, safety, and the project page
+    wiki/                 the pages of the wiki, step by step
 
 ## Credits
 

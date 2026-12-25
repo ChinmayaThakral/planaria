@@ -18,6 +18,8 @@ https://github.com/ChinmayaThakral/planaria/releases/latest
 
 - [README](README.md): what it is, how to start, how it compares, where it stands
 - [DeepSeek without refusals](docs/deepseek.md): abliterated DeepSeek as a coding agent, why DeepSeek R1 on Ollama never sees its tools, which size fits which memory
+- [Install, update, remove](wiki/Install.md): the app for macOS and Windows, and the command
+- [Troubleshooting](wiki/Troubleshooting.md): what the usual messages mean, and what to do
 - [Connecting models](docs/models.md): plans, machines, keys, Tailscale, continuing sessions from other agents
 - [What a model gets to see](docs/context.md): switching models, every step or results first, rescue, second look, loading a whole project
 - [One goal, several models](docs/team.md): a goal every model works on until it is reached, a team (swarm) in which each model has the whole conversation, changing the main model in the middle of its work

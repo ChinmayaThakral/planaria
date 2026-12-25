@@ -73,6 +73,8 @@ planaria .
 这样会在浏览器中打开。按 `Cmd+,`（Windows 和 Linux 上是 `Ctrl+,`）打开设置，连接你已有的东西：运行 Ollama，LM Studio 或 vLLM 的机器，
 Claude 和 ChatGPT 等订阅，或者一个 API 密钥。还没有模型？添加 Ollama，再点 **Get a model**。
 
+每一步的说明和常见问题，见 [Wiki](https://github.com/ChinmayaThakral/planaria/wiki)（英文）。
+
 ## 一个目标，多个模型
 
 - **目标**：输入 `/goal` 和最后要达到的结果。目标属于对话，不属于某个模型。不管轮到谁，都会继续做，直到达成。

@@ -449,5 +449,13 @@ same('it slept, and the words go on', givenUp({ far: true, every: 2, sleepAt: 10
   rmSync(place, { recursive: true, force: true });
 }
 
+// ---------- the wiki knows every command, mode and part of a page ----------
+
+const page = (name) => readFileSync(path.join(import.meta.dirname, '..', name), 'utf8');
+const [core, commands, modes] = ['lib/core.js', 'wiki/Commands-and-shortcuts.md', 'wiki/Permissions.md'].map(page);
+for (const [, name] of /COMMANDS = \[([\s\S]*?)\n\];/.exec(core)[1].matchAll(/name: '(\w+)'/g)) same(`wiki: /${name}`, commands.includes(`| \`/${name}`), true);
+for (const [, name] of /USAGE = `([^`]*)`/.exec(page('bin/planaria.mjs'))[1].matchAll(/^planaria (\w+) /gm)) same(`wiki: planaria ${name}`, commands.includes(`| \`planaria ${name}\``), true);
+for (const [, id, name] of /MODES = \[([\s\S]*?)\n\];/.exec(core)[1].matchAll(/id: '(\w+)', name: '([^']+)'/g)) same(`wiki: ${name}`, modes.includes(`| **${name}** (\`/mode ${id}\`)`), true);
+
 console.log(wrong.length ? `${wrong.length} of ${done} rules are wrong:\n  ${wrong.join('\n  ')}` : `${done} rules are right`);
 process.exit(wrong.length ? 1 : 0);

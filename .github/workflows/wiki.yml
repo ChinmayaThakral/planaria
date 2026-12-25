@@ -1,0 +1,32 @@
+# Puts the pages in wiki/ on the wiki of the repository. What was changed there in the browser is written over.
+name: Wiki
+on:
+  push:
+    branches: [main]
+    paths: ['wiki/**', '.github/workflows/wiki.yml']
+  workflow_dispatch:
+permissions:
+  contents: write # the wiki counts as a part of the contents
+concurrency: wiki
+jobs:
+  wiki:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          name=$(git log -1 --format=%an)
+          mail=$(git log -1 --format=%ae)
+          subject=$(git log -1 --format=%s)
+          gh auth setup-git
+          git clone -q --depth 1 "https://github.com/$GITHUB_REPOSITORY.wiki.git" "$RUNNER_TEMP/wiki"
+          rsync -a --delete --exclude=.git wiki/ "$RUNNER_TEMP/wiki/"
+          cd "$RUNNER_TEMP/wiki"
+          git add -A
+          if git diff --cached --quiet; then echo 'Nothing has changed.'; exit; fi
+          git -c user.name="$name" -c user.email="$mail" commit -qm "$subject"
+          git push -q
+        env:
+          GH_TOKEN: ${{ github.token }}

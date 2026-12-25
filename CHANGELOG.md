@@ -4,7 +4,7 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 1.0, the way sessions are stored may still change; if it does, the release says so and brings old
 sessions along.
 
-## 0.2.0, 2026-12-25
+## 0.2.0, 2026-12-26
 
 - **An app for macOS and Windows.** It has a window of its own and brings what it needs, so neither
   Node.js nor a terminal has to be there. It is not signed: the README says what to click the first time.
@@ -26,7 +26,8 @@ sessions along.
 - **Safe in several windows.** One conversation can be open in two tabs, or in the app and a browser. One
   works, the others look on, and each finds what was said in the other one.
 - Commands written for PowerShell or cmd are looked at for risks as well, on every system.
-
+- A [wiki](https://github.com/ChinmayaThakral/planaria/wiki) goes through everything step by step, and says what to do
+  when something does not work.
 - After an update, `planaria .` starts the new version by itself when nothing is at work in the old one, and
   `planaria restart` does it at once.
 - When several agents of a team start in a folder with settings of its own, one yes is enough for all of them.
