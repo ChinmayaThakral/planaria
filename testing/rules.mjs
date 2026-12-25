@@ -1,6 +1,6 @@
 // The rules for paths and commands, without a browser and in a moment:   npm run check
 // They are the same on every system, so what Windows needs is checked on a Mac as well.
-import { conversation, lookBack } from '../lib/context.js';
+import { conversation, fit, lookBack } from '../lib/context.js';
 import { fromFolder, globMatcher, inGitDir, isElsewhere, isSecretPath } from '../lib/glob.js';
 import { goalSaid, goalSteps } from '../lib/goal.js';
 import { patience } from '../lib/models.js';
@@ -202,6 +202,22 @@ same('page by page it is the same, word for word', readOn({ from: 1, to: 99 }), 
 same('also with words', readOn({ find: 'OUT' }), whole);
 same('one step', lookBack(log, { from: 3 }).startsWith('### Step 3\nbegin3 '), true);
 same('the newest', lookBack(log).startsWith('### Step 8\nbegin8 '), true);
+
+// ---------- what fits into a window ----------
+
+const steps = (n) => Array.from({ length: n }, (_, i) => [{ role: 'user', key: `u${i}`, text: `Message ${i}` }, { role: 'assistant', key: `a${i}`, text: 'I look.', calls: [{ id: `c${i}`, name: 'read_file', args: '{"path":"a.js"}' }] }, { role: 'tool', key: `t${i}`, callId: `c${i}`, text: 'x'.repeat(2000) }]).flat();
+const weeks = steps(3000);
+const begun = performance.now();
+const left = new Set();
+const some = fit(weeks, 200_000, left);
+same('a project of many weeks is fitted in a moment', performance.now() - begun < 1500, true);
+same('into the window, with some room', some.size <= 160_000, true);
+same('but not with too much', some.size > 150_000, true);
+same('every message of yours stays, word for word', some.messages.filter((m) => m.role === 'user').map((m) => m.text).join('\n\n'), weeks.filter((m) => m.role === 'user').map((m) => m.text).join('\n\n'));
+same('no result without its step', some.messages.every((m, i) => m.role !== 'tool' || some.messages[i - 1].calls?.[0].id === m.callId), true);
+const again = fit([...weeks, { role: 'user', key: 'new', text: 'and one more' }], 200_000, left);
+same('the next request begins with the same words, so a service can use again what it has read', JSON.stringify(again.messages.slice(0, -1)), JSON.stringify(some.messages));
+same('with room for all of it, everything is back', fit(weeks, 1e9, left).messages, weeks);
 
 // ---------- how long a silent model is given ----------
 

@@ -7,25 +7,44 @@ import { dollars } from './ContextBar.js';
 import { Icon, Mark } from './icons.js';
 import Markdown, { CopyButton } from './Markdown.js';
 
+// Drawing thousands of messages at once takes seconds. So the latest ones come first, and older ones when you scroll up.
+const SOME = 300;
+
 export default function Transcript({ s }) {
   const box = useRef(null);
   const follow = useRef(true);
   const [away, setAway] = useState(false);
   const r = core.rt(s.id);
-  useLayoutEffect(() => { if (follow.current && box.current) box.current.scrollTop = box.current.scrollHeight; });
-  useEffect(() => { follow.current = true; setAway(false); }, [s.id]);
-  const onScroll = () => { const el = box.current; const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80; follow.current = near; setAway(!near); };
-  const jump = () => { follow.current = true; box.current.scrollTop = box.current.scrollHeight; setAway(false); };
   const line = core.lineOf(s);
   const last = line.length - 1;
+  const newest = Math.max(0, line.length - SOME);
+  const [from, setFrom] = useState(newest);
+  const first = Math.min(from, newest); // the first one that is drawn
+  const keep = useRef(null); // how far the view was from the end before older ones were put above it
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (keep.current?.first === first) { el.scrollTop = el.scrollHeight - keep.current.left; keep.current = null; } else if (follow.current) el.scrollTop = el.scrollHeight;
+  });
+  useEffect(() => { if (from > 0 && follow.current && line.length - from > 3 * SOME) setFrom(newest); }, [from, newest, line.length]);
+  const older = (n) => { const el = box.current; const to = Math.max(0, first - n); keep.current = { first: to, left: el.scrollHeight - el.scrollTop }; follow.current = false; setAway(true); setFrom(to); };
+  const onScroll = () => {
+    const el = box.current;
+    const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    follow.current = near;
+    setAway(!near);
+    if (first && !near && el.scrollTop < 600 && !keep.current) older(SOME);
+  };
+  const jump = () => { follow.current = true; box.current.scrollTop = box.current.scrollHeight; setAway(false); };
   const lanes = new Map(); // what each member of a team did
-  for (const it of s.items) if (it.lane) lanes.set(it.lane, [...(lanes.get(it.lane) || []), it]);
+  for (const it of s.items) if (it.lane) { if (lanes.has(it.lane)) lanes.get(it.lane).push(it); else lanes.set(it.lane, [it]); }
   let who = ''; // whose work goes on
   return (
     <div className="transcript-wrap">
       <div className="transcript" ref={box} onScroll={onScroll} data-testid="transcript" tabIndex={0} aria-label="Conversation">
         <div className="column">
-          {line.map((it, i) => {
+          {first > 0 && <p className="earlier" data-testid="earlier">{count(first, 'earlier message')} and steps follow when you scroll up.<button className="button small" onClick={() => older(first)} data-testid="earlier-all">Show all</button></p>}
+          {line.slice(first).map((it, at) => {
+            const i = first + at;
             const next = line[i + 1];
             if (it.team) return <Team key={it.id} it={it} s={s} lanes={lanes} />;
             // Another model in the middle of the work: one quiet line says so.
