@@ -406,6 +406,16 @@
   reload('the page reloads while a card is open');
   test('the open card is gone and the conversation still works', async () => { await until(() => one('app'), 'the app'); ok(!one('approval'), 'card'); same(last('tool').dataset.status, 'stopped', 'status'); has(await ask('hello'), 'Hello from', 'reply'); has(JSON.stringify((await lastRequest()).body.messages), 'interrupted', 'result for the open call'); });
 
+  test('a browser without any room left loses nothing', async () => {
+    await fresh(); await ask('remember LYCHEE'); await wait(700); const { put } = IDBObjectStore.prototype; memory.full = (await session()).id;
+    IDBObjectStore.prototype.put = function full() { const tx = this.transaction; const no = () => new DOMException('The quota has been exceeded.', 'QuotaExceededError'); if (!Object.hasOwn(tx, 'error')) { Object.defineProperty(tx, 'error', { get: no }); queueMicrotask(() => tx.abort()); } throw no(); };
+    try { await ask('hello FULL-ONE'); await until(() => /no room left/.test(all('toast').map((x) => x.textContent).join()), 'said so'); await ask('hello FULL-TWO'); await until(async () => flat(await copies('read', { id: memory.full })).includes('You said: hello FULL-TWO'), 'the copy on disk', 20000); } finally { IDBObjectStore.prototype.put = put; }
+    hasNot(flat(await stored('items', IDBKeyRange.bound([memory.full], [memory.full, []]))), 'FULL-TWO', 'the browser has only the older part');
+  });
+  reload('there is room again');
+  test('and with room again all of it is back in the browser too', async () => {
+    await until(() => text('transcript').includes('You said: hello FULL-TWO'), 'all of it is shown'); same((await session()).id, memory.full, 'the same session'); has(await ask('recall'), 'LYCHEE', 'and the model knows'); await until(async () => { const kept = flat(await stored('items', IDBKeyRange.bound([memory.full], [memory.full, []]))); return ['LYCHEE', 'FULL-ONE', 'FULL-TWO', 'The word was'].every((w) => kept.includes(w)); }, 'it is kept there');
+  });
   test('a team is at work when the page reloads', async () => { await fresh(); await on('mock/coder', 'openrouter'); await mode('accept'); await team(['mock/thinker', 'openrouter'], ['mock/deep', 'openrouter']); await say('lead slowly'); await until(() => all('member')[1]?.dataset.status === 'done', 'the quick one'); await wait(700); });
   reload('the page reloads while a team is at work');
   test('what the team had done by then is still there, for the main model too', async () => { await until(() => one('app'), 'the app'); same(all('member').map((m) => m.dataset.status).join(' '), 'stopped done', 'nobody is at work any more'); await ask('hello'); const e = await lastRequest(); same(e.problem, null, 'valid'); ok(JSON.stringify(e.body.messages).includes('FOUND-BETA') && JSON.stringify(e.body.messages).includes('word3'), 'and it goes on with all of it'); await click('member-head', (l) => l[0]); has(text('lane'), 'word3', 'the steps are there as well'); await click('pill-team'); all('model-option').filter((o) => o.getAttribute('aria-checked') === 'true').forEach((o) => o.click()); await click('pill-team'); });
