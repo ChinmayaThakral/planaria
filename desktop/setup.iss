@@ -71,7 +71,7 @@ begin
     end;
 end;
 
-function Closed(const Silent: Boolean): Boolean;
+function Closed(const Ask: Boolean): Boolean;
 var
   Name: String;
   Code, I: Integer;
@@ -79,7 +79,7 @@ begin
   Name := ExpandConstant('{app}\Planaria.exe');
   Result := not InUse(Name);
   if Result then exit;
-  if not Silent then
+  if Ask then
     if MsgBox('Planaria is open, and it has to close for this. What is at work in it stops, and what is written so far is kept. Close it now?', mbConfirmation, MB_YESNO) <> IDYES then exit;
   Exec(Name, '--quit', '', SW_SHOWNORMAL, ewWaitUntilTerminated, Code);
   for I := 1 to 300 do
@@ -92,13 +92,13 @@ end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  if not Closed(WizardSilent) then Result := StillOpen;
+  if not Closed(not WizardSilent) then Result := StillOpen;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep <> usUninstall then exit;
-  if Closed(UninstallSilent) then exit;
+  if Closed(False) then exit; // the question whether to remove it was answered already
   SuppressibleMsgBox(StillOpen, mbError, MB_OK, IDOK);
   Abort;
 end;
