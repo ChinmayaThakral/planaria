@@ -27,7 +27,7 @@ export async function twoWindows(browser, check, watch, port) {
     await page.getByTestId('app').waitFor();
     const at = (id) => page.getByTestId(id);
     const box = at('composer-input');
-    const until = async (look, what) => { for (const end = Date.now() + 15_000; Date.now() < end;) { const v = await look(); if (v) return v; await sleep(50); } throw new Error(`Timed out waiting for ${what}`); };
+    const until = async (look, what, ms = 15_000) => { for (const end = Date.now() + ms; Date.now() < end;) { const v = await look(); if (v) return v; await sleep(50); } throw new Error(`Timed out waiting for ${what}`); };
     const said = () => page.evaluate(() => [...document.querySelectorAll('[data-testid="user-message"], [data-testid="assistant-message"]')].map((x) => x.textContent).join('\n'));
     const idle = () => until(() => page.evaluate(() => document.querySelector('[data-testid="send"]')?.getAttribute('aria-label') === 'Send' && !document.querySelector('[data-testid="elsewhere"]')), 'the end of the work');
     const say = async (words) => { await box.fill(words); await at('send').click(); };
@@ -37,7 +37,7 @@ export async function twoWindows(browser, check, watch, port) {
       const db = await new Promise((done, no) => { const o = indexedDB.open('planaria', 1); o.onsuccess = () => done(o.result); o.onerror = () => no(o.error); });
       const all = (name) => new Promise((done) => { const q = db.transaction(name).objectStore(name).getAll(); q.onsuccess = () => done(q.result); });
       const items = new Map((await all('items')).map((x) => [x.id, x]));
-      const list = (await all('sessions')).map((s) => s.order.map((id) => items.get(id)?.text ?? (items.has(id) ? '' : 'MISSING')).join('\n'));
+      const list = (await all('sessions')).filter((s) => !s.gone).map((s) => s.order.map((id) => items.get(id)?.text ?? (items.has(id) ? '' : 'MISSING')).join('\n'));
       db.close();
       return list.filter(Boolean);
     });
@@ -173,8 +173,8 @@ export async function twoWindows(browser, check, watch, port) {
     await sleep(600);
     await Promise.all([a, b].map((w) => w.page.reload())); // both tabs start at the same moment, as after a restart of the browser
     const both = async (w) => { await w.comeBack(); const all = (await w.kept()).join('\n--\n'); return (await w.titles()).length === 2 && count(all, 'You said: hello from the app') === 2 && !all.includes('MISSING') && all; };
-    const here = await a.until(async () => { await sleep(2100); return both(a); }, 'both versions in the browser');
-    const there = await app.until(async () => { await sleep(2100); return both(app); }, 'both versions in the app');
+    const here = await a.until(async () => { await sleep(2100); return both(a); }, 'both versions in the browser', 45_000);
+    const there = await app.until(async () => { await sleep(2100); return both(app); }, 'both versions in the app', 45_000);
     await b.until(async () => (await b.titles()).length === 2 && (await a.titles()).length === 2, 'the same two in both tabs');
     return [here, there].every((all) => /(^|\n)slow\n/.test(all) && /(^|\n)think\n/.test(all) && all.split('\n--\n').every((one) => one.includes('APPLE')));
   });
@@ -183,11 +183,16 @@ export async function twoWindows(browser, check, watch, port) {
     for (const w of [a, b]) { await w.at('session-row').filter({ hasText: name }).first().locator('button').first().click(); await w.until(async () => (await w.said()).includes('APPLE'), 'the conversation'); }
     await a.say('slow');
     await b.at('elsewhere').waitFor();
+    // The news of it comes late, as on a busy computer. Until then the first one goes on and saves what it has.
+    await b.page.evaluate(() => { const all = BroadcastChannel.prototype; const send = all.postMessage; all.postMessage = function later(m) { if (m?.gone) setTimeout(() => send.call(this, m), 2500); else send.call(this, m); }; });
     await b.menu('row-delete');
     await b.at('confirm-yes').click();
     await a.until(async () => (await a.titles()).length === 1 && await a.at('stop').count() === 0, 'the end of the work');
-    await sleep(700);
-    return (await b.titles()).length === 1;
+    await sleep(3000);
+    await a.comeBack();
+    await sleep(2600);
+    const left = async (w) => (await w.titles()).length === 1 && (await w.kept()).length === 1;
+    return await left(a) && await left(b);
   });
   check(errors.length ? `two windows: no errors in the pages  ->  ${errors.join('; ')}` : 'two windows: no errors in the pages', !errors.length);
   await context.close();

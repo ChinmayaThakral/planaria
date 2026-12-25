@@ -159,7 +159,7 @@ function Context({ s }) {
   const near = core.isOwn(s.model);
   useEffect(() => { core.measureContext(s); }, [s, s.model?.id, s.model?.provider]);
   const add = async (e) => { e.preventDefault(); if (!doc.trim()) return; setBusy(true); try { await core.addDoc(s, doc); setDoc(''); } catch (err) { core.toast(err.message, 'error'); } setBusy(false); };
-  const others = core.state.sessions.filter((x) => x.id !== s.id && core.lengthOf(x) > 1 && !src.sessions.includes(x.id));
+  const others = core.sorted().filter((x) => x.id !== s.id && core.lengthOf(x) > 1 && !src.sessions.includes(x.id));
   const Toggle = ({ on, set, name, about, id }) => <label className="toggle"><input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} data-testid={id} /><span><span className="choice-name">{name}</span><span className="choice-about">{about}</span></span></label>;
   return (
     <div className="context" data-testid="context-tab">
@@ -192,7 +192,7 @@ function Context({ s }) {
 
       <h2 className="pane-heading">Examples to learn from</h2>
       {src.sessions.length > 0 && <ul className="chips">{src.sessions.map((id) => { const o = core.state.sessions.find((x) => x.id === id); return o && <li key={id} className="chip">{o.title.slice(0, 40)}<button className="icon-button" aria-label="Remove" onClick={() => core.setSources(s, { sessions: src.sessions.filter((x) => x !== id) })}><Icon name="x" size={12} /></button></li>; })}</ul>}
-      {others.length > 0 ? <select value="" onChange={(e) => core.setSources(s, { sessions: [...src.sessions, e.target.value] })} aria-label="Attach a past session" data-testid="attach-session"><option value="" disabled>Attach a past session</option>{others.slice(0, 50).map((o) => <option key={o.id} value={o.id}>{o.title}</option>)}</select> : <p className="empty tight">Finished sessions can be attached here, so a small model can copy how a strong one worked.</p>}
+      {others.length > 0 ? <select value="" onChange={(e) => core.setSources(s, { sessions: [...src.sessions, e.target.value] })} aria-label="Attach a past session" data-testid="attach-session"><option value="" disabled>Attach a past session</option>{others.slice(0, 500).map((o) => <option key={o.id} value={o.id}>{o.title}</option>)}</select> : <p className="empty tight">Finished sessions can be attached here, so a small model can copy how a strong one worked.</p>}
 
       <h2 className="pane-heading">Several models on one job</h2>
       <div className="planner"><span className="choice-name">A stronger model plans first</span><span className="choice-about">It reads the project and writes the plan. Your chosen model then does the work.</span>{s.planner ? <span className="chip" data-testid="planner">{core.modelLabel(s.planner)}<button className="icon-button" aria-label="No planner" data-testid="planner-off" onClick={() => core.setPlanner(s, null)}><Icon name="x" size={12} /></button></span> : <button className="button small" data-testid="planner-pick" onClick={() => setPlanner(!planner)}>Choose a planner</button>}{planner && !s.planner && <div className="models inline"><ModelList chosen={s.planner} onPick={(m) => { core.setPlanner(s, m); setPlanner(false); }} /></div>}</div>

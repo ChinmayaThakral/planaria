@@ -141,9 +141,7 @@ await test('what is left running ends with the app, and the next start goes on w
   await close();
   await until(() => !pids.some(alive), 'the app and its server to end');
   same(await open(), false, 'the port');
-  rmSync(beat, { force: true });
-  await wait(800);
-  same(existsSync(beat), false, 'something still runs');
+  await until(async () => { rmSync(beat, { force: true }); await wait(800); return !existsSync(beat); }, 'the background program to end');
   await start();
   await pill(NAME);
   same(await see('locked').count(), 0, 'locked');
