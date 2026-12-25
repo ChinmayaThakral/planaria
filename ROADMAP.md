@@ -19,10 +19,11 @@ happens there.
 - [MCP servers](https://github.com/ChinmayaThakral/planaria/issues/6) for the built-in agent.
 - [A container around commands](https://github.com/ChinmayaThakral/planaria/issues/7), for those who have
   Docker or Podman.
-- [A window on your phone](https://github.com/ChinmayaThakral/planaria/issues/8), over your own network only.
+- [A window on your phone](https://github.com/ChinmayaThakral/planaria/issues/8) into the work on your computer, over your own
+  network only. The [light version](docs/web.md) runs on a phone already, but it cannot reach your folders.
 
 ## Not planned
 
-- An account, a cloud version or telemetry.
+- An account, telemetry, or a server that sees your conversations.
 - Tricks that use a plan in a way its maker does not allow.
 - Summaries by a model as the default way to hand over.

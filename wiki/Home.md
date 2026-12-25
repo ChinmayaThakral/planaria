@@ -5,6 +5,7 @@ Each page here is about one task. How things work inside, with all the limits, i
 | You want to | Page |
 |---|---|
 | Put it on your computer, update it or remove it | [Install](https://github.com/ChinmayaThakral/planaria/wiki/Install) |
+| Try it without installing, or go on with a conversation on your phone | [Light version](https://github.com/ChinmayaThakral/planaria/wiki/Light-version) |
 | Get the first thing done | [First steps](https://github.com/ChinmayaThakral/planaria/wiki/First-steps) |
 | Use your plans, your keys and your own machines | [Connect models](https://github.com/ChinmayaThakral/planaria/wiki/Connect-models) |
 | Let another model go on with the work | [Switch models](https://github.com/ChinmayaThakral/planaria/wiki/Switch-models) |

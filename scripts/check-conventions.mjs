@@ -32,7 +32,7 @@ function partsOf(file) {
 }
 // Where a link leads, as a file here. The pages of the wiki come from wiki/, and those of the project page from docs/.
 function leadsTo(file, link) {
-  const [to, part] = link.split('#');
+  const [to, part] = link.replace(/^\{\{ '\/?([^']*)' \| relative_url \}\}$/, (_, page) => `${path.relative(path.dirname(file), 'docs')}/${page}`).split('#'); // as Jekyll writes it
   const ours = OURS.find((o) => to.startsWith(o));
   if (ours) return [to.slice(ours.length), part];
   if (to === `${SITE}wiki` || to.startsWith(`${SITE}wiki/`)) return [`wiki/${to.slice(SITE.length + 5) || 'Home'}.md`, part];
@@ -69,6 +69,7 @@ for (const file of new Set(files)) {
 }
 const { version } = JSON.parse(text('package.json'));
 if (!text('lib/version.js').includes(`'${version}'`)) found.push('lib/version.js: not the version in package.json');
+if (!text('docs/index.html').includes(`"softwareVersion":"${version}"`)) found.push('docs/index.html: softwareVersion is not the version in package.json');
 if (!text('CHANGELOG.md').includes(`\n## ${version}, `)) found.push(`CHANGELOG.md: has no part for ${version}`);
 console.log(`${read} files read`);
 if (found.length) { console.log(`${found.length} problems:\n  ${found.join('\n  ')}`); process.exit(1); }

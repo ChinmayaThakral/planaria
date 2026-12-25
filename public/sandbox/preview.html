@@ -6,6 +6,8 @@
 // The response headers cut it off from the network. The rest closes the one gap headers leave open: direct
 // connections (WebRTC), which a nested frame could otherwise still make.
 (() => {
+  // Only ever runs cut off from everything else. Opened in any other way, code from a stranger would run next to your keys.
+  if (self.origin !== 'null') return;
   const app = window.parent;
   for (const name of Object.getOwnPropertyNames(window)) {
     if (/^(webkit|moz)?RTC|^WebTransport/.test(name)) Object.defineProperty(window, name, { value: undefined, writable: false, configurable: false });

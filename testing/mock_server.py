@@ -418,6 +418,9 @@ class Handler(BaseHTTPRequestHandler):
         elif path == '/plan/responses':
             if self.on_plan():
                 self.plan(body)
+        elif path == '/v1/auth/keys':  # a code for a key, for whoever has the secret that the proof was made of
+            fine = body['code'] == 'one-use-code' and body['code_challenge_method'] == 'S256' and b64(hashlib.sha256(body['code_verifier'].encode()).digest()) == STATE.pop('proof', None)
+            self.give({'key': KEY, 'user_id': 'somebody'} if fine else {'error': {'message': 'Invalid code or code_verifier', 'code': 403}}, 200 if fine else 403)
         elif path == '/v1/chat/completions':
             if STATE.get('open') or self.authorized():
                 self.chat(body, native=False)

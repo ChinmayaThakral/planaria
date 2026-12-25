@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { page } from './lib/policy.js';
 
 // Page-level protection. The local API does not rely on this file: it has its own guard in lib/server/local.js.
 const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/i;
@@ -20,22 +21,12 @@ export function proxy(request) {
   }
 
   const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
-  const policy = [
-    "default-src 'none'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`,
-    `style-src 'self' ${dev ? "'unsafe-inline'" : `'nonce-${nonce}'`}`,
-    "img-src 'self' data: blob:", // no outside images: a picture address is an easy way to leak text
-    "font-src 'self'",
-    "media-src 'self' data: blob:",
-    `connect-src 'self' http: https:${dev ? ' ws:' : ''}`, // model servers can be anywhere, including your own machines
-    "frame-src 'self' http://localhost:* http://127.0.0.1:* http://*.localhost:*",
-    "manifest-src 'self'",
-    "worker-src 'self'",
-    "object-src 'none'",
-    "base-uri 'none'",
-    "form-action 'none'",
-    "frame-ancestors 'none'",
-  ].join('; ');
+  const policy = `${page({
+    script: `'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`,
+    style: dev ? " 'unsafe-inline'" : ` 'nonce-${nonce}'`,
+    connect: dev ? ' ws:' : '',
+    frames: ' http://localhost:* http://127.0.0.1:* http://*.localhost:*',
+  })}; frame-ancestors 'none'`;
 
   const headers = new Headers(request.headers);
   headers.set('x-nonce', nonce);

@@ -1,6 +1,7 @@
 **[Planaria](https://github.com/ChinmayaThakral/planaria/wiki)**
 
 - [Install](https://github.com/ChinmayaThakral/planaria/wiki/Install)
+- [Light version](https://github.com/ChinmayaThakral/planaria/wiki/Light-version)
 - [First steps](https://github.com/ChinmayaThakral/planaria/wiki/First-steps)
 - [Connect models](https://github.com/ChinmayaThakral/planaria/wiki/Connect-models)
 - [Switch models](https://github.com/ChinmayaThakral/planaria/wiki/Switch-models)

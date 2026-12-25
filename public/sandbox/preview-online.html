@@ -5,6 +5,8 @@
 // The same frame with internet access, used only after the person allows it for one page.
 // It still has no access to the app, its storage or its server.
 (() => {
+  // Only ever runs cut off from everything else. Opened in any other way, code from a stranger would run next to your keys.
+  if (self.origin !== 'null') return;
   const app = window.parent;
   addEventListener('message', (e) => {
     if (e.source !== app || e.data?.planaria !== 'show') return;

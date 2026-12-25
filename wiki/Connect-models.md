@@ -7,6 +7,7 @@ Everything is in **Settings** (`Cmd+,` or `Ctrl+,`). Type keys there and nowhere
 | ChatGPT Plus or Pro | **Sign in with ChatGPT**. This is OpenAI's own way for apps on your computer |
 | Claude Pro or Max | Install [Claude Code](https://claude.com/claude-code), run `claude` once in a terminal and sign in there. Then press **Connect** in Settings |
 | SuperGrok, Google AI, Copilot, Cursor, Kimi | The same way, through that company's own program |
+| An account at OpenRouter | **Sign in with OpenRouter** under **Services**. You agree on their page, and there is nothing to copy |
 | A key for OpenRouter, Venice or Abliteration | Paste it under **Services** |
 | Another agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com) | Enter its command, such as `goose acp` |
 

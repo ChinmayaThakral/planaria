@@ -19,9 +19,19 @@ Not here? [Open an issue](https://github.com/ChinmayaThakral/planaria/issues/new
 | LM Studio is not answering | Switch on its server, "Enable CORS" and "Serve on local network" |
 | vLLM or another server is not answering | It has to accept requests from a browser. Allow the addresses `http://localhost:8766` and `http://localhost:8769` |
 | *did not accept the key* | Type the key again in Settings. A new key may need a minute, and some services want money on the account first |
+| *Nothing came back from OpenRouter*, or *OpenRouter was not connected* | Press **Sign in with OpenRouter** again, and agree on the page that opens. Or make a key in your OpenRouter settings and paste it |
 | *No host for this model meets your privacy setting* | Some free models on OpenRouter are only offered by hosts that keep your data. Take another one, or change that setting |
 | *is limiting requests*, or *has nothing left right now* | The limit of your plan or key. Wait, or pick another model and go on. A list for this is in the **Context** tab |
 | The connection was lost | It is asked again by itself for about a minute. After that press **Try again** |
+
+## The light version
+
+| What you see | What to do |
+|---|---|
+| It does not reach your machine | Browsers have rules for pages from the internet, and the machine has to let the page in. [What to set up](https://github.com/ChinmayaThakral/planaria/blob/main/docs/web.md#your-own-machines) |
+| *The folder of this conversation is on your computer* | It came from there. Ask and plan here, and go on with the files at that computer |
+| Your conversations are gone | The browser has deleted what the page had stored. Safari does that after seven days of use without a visit. [How to prevent it](https://github.com/ChinmayaThakral/planaria/wiki/Light-version#put-it-on-your-phone) |
+| *... is not a conversation from Planaria* | Take the file from **Save as a file, to go on elsewhere**. The one from `/export` is only for reading |
 
 ## Claude Code, Codex and other agents
 

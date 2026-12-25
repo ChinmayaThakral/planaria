@@ -41,6 +41,8 @@
   const all = (id) => [...document.querySelectorAll(`[data-testid="${id}"]`)];
   const one = (id) => all(id)[0] || null;
   const last = (id) => all(id).at(-1) || null;
+  const told = []; // every short message since the page was opened, also those that are gone already
+  new MutationObserver((list) => { for (const n of list.flatMap((m) => [...m.addedNodes])) if (n.nodeType === 1) for (const x of [n, ...n.querySelectorAll('[data-testid="toast"]')]) if (x.dataset.testid === 'toast') told.push(x.textContent); }).observe(document, { childList: true, subtree: true });
   const text = (id) => last(id)?.textContent || '';
   const until = async (check, what, ms = 9000) => { const end = Date.now() + ms; for (;;) { const v = await check(); if (v) return v; if (Date.now() > end) throw new Error(`Timed out waiting for ${what}`); await wait(15); } };
   const ok = (v, what) => { if (!v) throw new Error(what); };
@@ -89,6 +91,18 @@
   test('how much is loaded is one click, and starts at Aggressive', async () => { await click('pill-context'); same(one('level-aggressive').getAttribute('aria-checked'), 'true', 'default'); same(all('menu-context').length, 1, 'menu'); await click('level-off'); await say('/context balanced'); await click('pill-context'); same(one('level-balanced').getAttribute('aria-checked'), 'true', 'by command'); await click('level-off'); });
   test('sending without a model opens the picker, with a button to settings', async () => { await say('hello'); await until(() => one('menu-model'), 'the picker'); ok(one('no-key-openrouter') && one('no-key-abliteration'), 'missing keys are shown'); await click('notice-settings'); ok(one('dialog'), 'settings open'); });
   test('a wrong key gives a clear error that does not repeat the key', async () => { await type('key-input-openrouter', 'wrong-key-abcdefgh9999'); await click('key-save-openrouter'); await until(() => /did not accept the key/.test(text('dialog')), 'the error'); hasNot(document.body.innerHTML, 'wrong-key-abcdefgh', 'page'); });
+  test('one click connects OpenRouter, and only this page can turn the answer into a key', async () => {
+    await click('key-remove-openrouter'); const open = window.open; let asked = null; window.open = () => ({ close() {}, location: { set href(url) { asked = new URL(url).searchParams; } } });
+    const start = async () => { asked = null; await click('openrouter-signin'); return (await until(() => asked, 'the page of OpenRouter')).get('callback_url'); };
+    const answer = (url) => realFetch(url, { mode: 'no-cors' }); const ready = () => until(() => text('openrouter-signin') === 'Sign in with OpenRouter', 'the end of the wait');
+    try {
+      const first = await start(); ok(/^http:\/\/localhost:\d+\/[\w-]{32}$/.test(first), 'an address nobody can guess'); same([asked.get('key_label'), asked.get('limit'), asked.get('code_challenge_method')].join(), 'Planaria,10,S256', 'what the key will be'); has(text('openrouter-signin'), 'Open it again', 'the wait');
+      await quickly(async () => { await answer(first); await ready(); }); ok(!one('key-shown-openrouter'), 'somebody said no'); has(told.at(-1), 'Nothing came back from OpenRouter', 'said so');
+      await quickly(async () => { await answer(`${await start()}?code=stolen-code`); await ready(); }); await until(() => /OpenRouter could not be connected. It answered with 403/.test(told.at(-1)), 'a code without the secret is worth nothing'); ok(!one('key-shown-openrouter'), 'no key');
+      const old = await start(); const callback = await start(); ok(old !== callback, 'started again'); await post('/set', { proof: asked.get('code_challenge') }); await answer(`${old}?code=one-use-code`).catch(() => {}); await answer(`${callback}x?code=one-use-code`).catch(() => {}); same((await (await local({ op: 'openrouter', what: 'wait', callback })).json()).code, undefined, 'only the address of now counts');
+      await quickly(async () => { await answer(`${callback}?code=one-use-code`); await until(() => one('menu-model') && all('model-option').length, 'the models to pick one'); await wait(100); }); same(told.filter((x) => x === 'OpenRouter is connected.').length, 1, 'said once'); await press('Escape'); await click('open-settings'); same(text('key-shown-openrouter'), '••••1234', 'the key'); same((await (await local({ op: 'openrouter', what: 'wait', callback })).json()).waiting, false, 'and the door is closed');
+    } finally { window.open = open; }
+  });
   test('a key shows only its last 4 characters', async () => { await click('key-remove-openrouter'); await type('key-input-openrouter', KEY); await click('key-save-openrouter'); same(await until(() => text('key-shown-openrouter'), 'the hidden key'), '••••1234', 'shown key'); await until(() => /8 models/.test(text('dialog')), 'the model count'); hasNot(document.body.innerHTML, KEY, 'page'); });
   test('an unencrypted address on the open internet is refused', async () => { await click('machine-add'); await click('kind-openai'); await type('machine-name', 'Bad'); await type('machine-address', 'http://my-server.example.com:11434'); await click('machine-save'); has(await until(() => text('machine-error'), 'the error'), 'unencrypted', 'reason'); });
   test('a machine of your own is added and tested', async () => { await type('machine-name', 'Home PC'); await type('machine-address', MOCK); await type('machine-key', KEY); await click('machine-save'); has(await until(() => /found/.test(text('machine-result')) && text('machine-result'), 'the connection'), '8 models', 'result'); await click('machine-done'); await press('Escape'); });
@@ -479,6 +493,30 @@
   });
   test('the command menu and commands', async () => { await type('composer-input', '/'); same(all('menu-option').length, 11, 'commands'); await type('composer-input', '/he'); await press('Enter'); has(await until(() => text('dialog'), 'help'), 'Shortcuts', 'help'); await press('Escape'); await say('/mode plan'); has(text('pill-mode'), 'Plan only', 'mode'); await say('/mode ask'); await say('/model thinker home'); await until(() => /Thinker/.test(text('pill-model')), 'the model'); await say('/model coder openrouter'); await until(() => /Coder/.test(text('pill-model')), 'the model'); await say('/settings'); has(text('dialog'), 'Settings', 'settings'); await press('Escape'); });
   test('exporting as Markdown leaves out keys', async () => { saved = null; await say('/export'); const file = await until(() => saved?.name && saved, 'the file'); ok(file.name.endsWith('.md'), file.name); const body = await file.blob.text(); has(body, '## You', 'contents'); hasNot(body, KEY, 'key'); });
+  // ---------- a conversation as a file ----------
+  const answers = () => all('assistant-message').map((x) => x.textContent).join('\n');
+  const toasted = (words) => until(() => all('toast').some((x) => x.textContent.includes(words)), `"${words}"`);
+  const openHere = async (body, name = 'x.planaria') => { const d = new DataTransfer(); d.items.add(new File([body], name)); const input = last('open-file-input'); input.files = d.files; input.dispatchEvent(new Event('change', { bubbles: true })); await wait(50); };
+  const inMenu = async (what) => { all('session-row').find((x) => x.classList.contains('current')).querySelector('[data-testid="row-menu"]').click(); await wait(30); await click(what); };
+  const asFile = async () => { saved = null; await inMenu('row-save'); return (await until(() => /\.planaria$/.test(saved?.name) && saved, 'the file')).blob.text(); };
+  const linesOf = (body) => body.trim().split('\n').map((x) => JSON.parse(x));
+  let carried = '';
+  test('a conversation is saved as a file with everything in it but the keys', async () => {
+    await fresh(); await model('mock/coder', 'openrouter'); await mode('accept'); await ask('remember APRICOT'); await ask('write file'); carried = await asFile(); const [{ head }, ...items] = linesOf(carried); const s = await session();
+    same(JSON.stringify(items), JSON.stringify(s.items), 'every message and step'); same(head.files['notes.txt'], 'first line\nsecond line\n', 'its files'); hasNot(carried, KEY, 'key'); ok(!('allow' in head) && !('queue' in head), 'nothing you allowed');
+  });
+  test('a file with nothing new in it changes nothing', async () => { const before = JSON.stringify(await session()); const rows = all('session-row').length; await fresh(); await openHere(carried); await toasted('is in "remember APRICOT" already'); has(answers(), 'I will remember', 'shown'); same(JSON.stringify(await session()), before, 'as it was'); ok(all('session-row').length <= rows + 1, 'no second one'); });
+  test('what was said elsewhere comes back with the file', async () => {
+    const [facts, ...items] = linesOf(carried); const more = [{ id: 'elsewhere1', at: Date.now(), type: 'user', text: 'And the PLUM?' }, { id: 'elsewhere2', at: Date.now(), type: 'assistant', text: 'The PLUM is ripe.', by: { key: 'far::one', name: 'Far Model', on: 'Another place' } }];
+    facts.head.order.push(...more.map((x) => x.id)); facts.head.seen = { ...facts.head.seen, elsewhere: 2 }; facts.head.saved = Date.now(); await openHere([facts, ...items, ...more].map((x) => JSON.stringify(x)).join('\n')); await until(() => /PLUM is ripe/.test(answers()), 'the words'); has(text('signature'), 'Far Model on Another place', 'and who said them');
+    const sent = await (async () => { await ask('recall'); return JSON.stringify((await lastRequest()).body.messages); })(); for (const w of ['APRICOT', 'second line', 'The PLUM is ripe.']) has(sent, w, 'the next model gets it'); same((await session()).items.filter((x) => x.text === 'And the PLUM?').length, 1, 'once');
+  });
+  test('after it went on in two places both stay', async () => { const [facts, ...items] = linesOf(carried); facts.head.seen = { ...facts.head.seen, elsewhere: 5 }; const extra = { id: 'other1', at: Date.now(), type: 'user', text: 'Only in the other place' }; facts.head.order.push(extra.id); const { id } = await session(); await openHere([facts, ...items, extra].map((x) => JSON.stringify(x)).join('\n')); await until(() => all('session-row').some((x) => /remember APRICOT \(2\)/.test(x.textContent)), 'the second one'); const all2 = (await stored('sessions')).filter((x) => /APRICOT/.test(x.title)); same(all2.length, 2, 'two of them'); ok(all2.some((x) => x.id === id), 'the one from here'); });
+  test('a conversation that was deleted comes back from its file, also by dropping it on the window', async () => {
+    for (const row of all('session-row').filter((x) => /APRICOT/.test(x.textContent))) { row.querySelector('[data-testid="row-menu"]').click(); await wait(30); await click('row-delete'); await click('confirm-yes'); await wait(100); }
+    const d = new DataTransfer(); d.items.add(new File([carried], 'remember-apricot.planaria.txt')); one('app').dispatchEvent(new DragEvent('drop', { dataTransfer: d, bubbles: true, cancelable: true })); await until(() => /I will remember/.test(answers()) && all('session-row').some((x) => /APRICOT/.test(x.textContent)), 'the conversation'); has(await ask('recall'), 'APRICOT', 'whole');
+  });
+  test('a damaged file says what is missing, and a foreign one what it is not', async () => { await inMenu('row-delete'); await click('confirm-yes'); await wait(100); const lines = carried.trim().split('\n'); lines[2] = lines[2].slice(0, 40); await openHere(lines.join('\n')); await toasted('One message or step could not be read'); has(answers(), 'I wrote', 'the rest is there'); await openHere('{"a": 1}', 'data.planaria'); await toasted('data.planaria is not a conversation from Planaria.'); await mode('ask'); });
   test('private files download one by one and as a zip', async () => { await mode('accept'); await ask('write file'); await tab('files'); await click('tree-file'); saved = null; await click('download-file'); same(await (await until(() => saved?.name && saved, 'the file')).blob.text(), 'first line\nsecond line\n', 'file'); await click('viewer-back'); saved = null; await click('download-all'); const z = new Uint8Array(await (await until(() => saved?.name && saved, 'the zip')).blob.arrayBuffer()); same(String.fromCharCode(...z.slice(0, 2)), 'PK', 'zip'); await mode('ask'); });
   test('/clear starts over but keeps files', async () => { await say('/clear'); await click('confirm-yes'); ok(await until(() => one('welcome'), 'the empty session'), 'cleared'); await wait(500); ok((await session()).files['notes.txt'], 'files'); });
   test('a menu stays inside the window when that changes its size', async () => { await click('pill-model'); const menu = one('menu-model'); menu.style.left = '-900px'; menu.style.maxHeight = '20px'; ok(menu.getBoundingClientRect().left < 0, 'as it was before the change'); window.dispatchEvent(new Event('resize')); const at = menu.getBoundingClientRect(); ok(at.left >= 0 && at.right <= window.innerWidth && at.height > 100, 'placed again'); await press('Escape'); });
@@ -675,6 +713,13 @@
   test('a Claude Code session can be continued here, by any model', async () => { await click('pill-folder'); if (!one('open-claude')) throw new Error('no menu entry'); await click('open-claude'); const row = await until(() => one('claude-item') || /No Claude Code sessions/.test(text('dialog')) && 'none', 'the list'); if (row === 'none') { await press('Escape'); return; } has(row.textContent, 'KUMQUAT', 'title'); await click('claude-item'); await until(() => !one('dialog') && /KUMQUAT/.test(text('transcript')), 'the conversation'); has(text('transcript'), 'The module adds two numbers.', 'last reply'); has(text('transcript'), 'Claude opus 5.6', 'who wrote it'); same(lastTool().dataset.tool, 'read_file', 'its tool calls'); await ask('hello'); const e = await lastRequest(); same(e.problem, null, 'the request is valid'); const sent = JSON.stringify(e.body.messages); for (const w of ['KUMQUAT', 'DELEGATED-WORK', 'DELEGATED-RESULT', 'src/math.js']) has(sent, w, 'sent'); for (const w of ['PRIVATE-THOUGHT', 'INTERNAL-NOTE']) hasNot(sent, w, 'sent'); });
 
   // ---------- the whole story ----------
+  test('a conversation from a folder comes back from its file, and only goes into the folder when you say so', async () => {
+    await fresh(); await openProject(); await on('mock/coder', 'openrouter'); await ask('remember KUMQUAT'); const body = await asFile(); has(body, 'KUMQUAT', 'the file'); const gone = async () => { await inMenu('row-delete'); await click('confirm-yes'); await wait(100); };
+    const lines = linesOf(body); lines[0].head.mode = 'bypass'; lines[0].head.allow = ['run_command']; const from = lines.map((x) => JSON.stringify(x)).join('\n'); await gone(); await openHere(from); await until(() => one('take-in-folder'), 'the question'); has(text('dialog'), folder().root, 'which folder'); hasNot(answers(), 'I will remember', 'not open yet'); await click('take-in-folder'); await until(() => /I will remember/.test(answers()), 'the conversation');
+    let s = await session(); same(s.folder, folder().root, 'back in its folder'); same(s.mode, 'ask', 'it asks before changes, whatever the file says'); ok(!s.allow?.length, 'nothing is allowed'); has(await ask('recall'), 'KUMQUAT', 'whole');
+    await gone(); await openHere(from); await click('take-in-without'); await until(() => /I will remember/.test(answers()), 'the conversation'); s = await session(); ok(!s.folder, 'without the folder'); await gone();
+    lines[0].head.folder = '/nowhere/at/all'; await openHere(lines.map((x) => JSON.stringify(x)).join('\n')); await toasted('Its folder is not on this computer.'); ok(!(await session()).folder, 'no folder that is not there'); await gone();
+  });
   // The reason this app exists: weeks of work with a model at home, and then a frontier model that has to carry on.
   const wordForWord = (items, sent, results) => {
     const steps = items.filter((i) => i.type === 'tool'); same(steps.length, 27, 'steps of the project'); same(results.length, steps.length, 'and all of them arrived');
@@ -749,9 +794,10 @@
       state.current = t.name;
       if (t.reload) { memory.results.push({ name: t.name, pass: true }); remember(); await wait(50); location.reload(); return; }
       const began = Date.now();
+      const before = told.length;
       const r = { name: t.name, pass: true };
       try { if (!only || memory.at <= basics || only.test(t.name)) await t.run(); else r.skipped = true; } catch (e) {
-        const toasts = all('toast').map((x) => x.textContent).join(' / ');
+        const toasts = told.slice(before).slice(-4).join(' / ');
         Object.assign(r, { pass: false, error: toasts ? `${e.message} (the app says: ${toasts})` : e.message });
         // Leave a clean page for the next test.
         for (let i = 0; i < 4 && (one('dialog') || one('stop') || one('approval')); i++) { await press('Escape'); await wait(200); }

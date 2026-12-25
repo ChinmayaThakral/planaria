@@ -60,9 +60,7 @@ export default function Composer({ s }) {
     }
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); }
   };
-  const attach = async (list) => {
-    for (const f of list) { try { const url = await core.readImage(f); setImages([...r.images, url]); } catch (e) { core.toast(e.message, 'error'); } }
-  };
+  const attach = core.takeFiles;
   const paste = (e) => { const found = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/')); if (found.length) { e.preventDefault(); attach(found); } };
   const ready = Boolean(text.trim() || images.length);
   const seesNot = images.length > 0 && core.findModel(s.model)?.vision === false;
@@ -77,7 +75,7 @@ export default function Composer({ s }) {
           </Suggestions>
         )}
         {images.length > 0 && <div className="shots" data-testid="attachments">{images.map((src, i) => <span key={i} className="shot"><img src={src} alt={`Attachment ${i + 1}`} /><button className="icon-button" aria-label="Remove image" onClick={() => setImages(images.filter((_, j) => j !== i))}><Icon name="x" size={12} /></button></span>)}{seesNot && <span className="hint">This model cannot see images.</span>}</div>}
-        <textarea ref={input} rows={1} value={text} onChange={change} onKeyDown={keys} onPaste={paste} data-testid="composer-input" aria-label="Message" aria-autocomplete="list" aria-controls={options.length ? 'suggestions' : undefined} aria-activedescendant={options.length ? `suggestion-${pick}` : undefined} placeholder={r.working ? 'Add something. It is sent at the next step.' : r.watching ? 'Another window is at work here. You can send when it is done.' : 'Describe what to build or change. / for commands, @ for files'} />
+        <textarea ref={input} rows={1} value={text} onChange={change} onKeyDown={keys} onPaste={paste} data-testid="composer-input" aria-label="Message" aria-autocomplete="list" aria-controls={options.length ? 'suggestions' : undefined} aria-activedescendant={options.length ? `suggestion-${pick}` : undefined} placeholder={r.working ? 'Add something. It is sent at the next step.' : r.watching ? 'Another window is at work here. You can send when it is done.' : window.innerWidth < 520 ? 'Describe what to build or change' : 'Describe what to build or change. / for commands, @ for files'} />
         <div className="composer-row">
           <button className="icon-button" onClick={() => picker.current.click()} aria-label="Attach images" title="Attach images" data-testid="attach"><Icon name="image" /></button>
           <input ref={picker} type="file" accept="image/*" multiple hidden data-testid="attach-input" onChange={(e) => { attach([...e.target.files]); e.target.value = ''; }} />
@@ -121,16 +119,17 @@ const Choice = ({ on, name, about, id, onClick, tone }) => <button role="menuite
 function FolderPill({ s }) {
   const r = core.rt(s.id);
   const terminal = core.terminalCommand(s);
-  const recent = core.state.settings.folders.filter((f) => f !== s.folder);
+  const recent = core.WEB ? [] : core.state.settings.folders.filter((f) => f !== s.folder);
   const go = async (f) => { try { await core.openFolder(s, f); } catch (e) { core.toast(e.message, 'error'); } };
   return (
-    <Pill name="folder" icon={s.folder ? 'folder' : 'box'} label={s.folder ? s.folder.split('/').pop() : 'Private workspace'} title={s.folder || 'Files stay inside the app'} tone={r.folderError ? 'bad' : ''}>
-      <Choice id="use-private" on={!s.folder} name="Private workspace" about="Files stay inside the app. No shell." onClick={() => core.usePrivate(s)} />
-      {s.folder && <Choice on name={s.folder.split('/').pop()} about={r.folderError || s.folder} onClick={() => core.ui({ menu: null })} />}
+    <Pill name="folder" icon={s.folder ? 'folder' : 'box'} label={s.folder ? s.folder.split('/').pop() : 'Private workspace'} title={core.isAway(s) ? `${s.folder}, on your computer. It cannot be reached from here.` : s.folder || 'Files stay inside the app'} tone={r.folderError ? 'bad' : ''}>
+      {!core.isAway(s) && <Choice id="use-private" on={!s.folder} name="Private workspace" about="Files stay inside the app. No shell." onClick={() => core.usePrivate(s)} />}
+      {s.folder && <Choice on name={s.folder.split('/').pop()} about={core.isAway(s) ? 'On your computer. It cannot be reached from here.' : r.folderError || s.folder} onClick={() => core.ui({ menu: null })} />}
       {recent.map((f) => <Choice key={f} name={f.split('/').pop()} about={f} onClick={() => go(f)} />)}
       <hr />
-      <button className="choice" role="menuitem" data-testid="open-folder" onClick={() => core.chooseFolder(s)}><span className="choice-tick"><Icon name="folder" size={14} /></span><span className="choice-name">Open a folder…</span></button>
-      {s.folder && <button className="choice" role="menuitem" data-testid="open-claude" onClick={() => core.openDialog('claude', { folder: s.folder })}><span className="choice-tick"><Icon name="terminal" size={14} /></span><span><span className="choice-name">Continue a session from another agent…</span><span className="choice-about">Claude Code, Codex and others, with everything in it</span></span></button>}
+      {core.WEB && <a className="choice" role="menuitem" data-testid="get-app" href={core.GET_APP} target="_blank" rel="noreferrer"><span className="choice-tick"><Icon name="folder" size={14} /></span><span><span className="choice-name">Work in your own folders</span><span className="choice-about">With the app for Mac, Windows and Linux. It also runs commands</span></span></a>}
+      {!core.WEB && <button className="choice" role="menuitem" data-testid="open-folder" onClick={() => core.chooseFolder(s)}><span className="choice-tick"><Icon name="folder" size={14} /></span><span className="choice-name">Open a folder…</span></button>}
+      {s.folder && !core.WEB && <button className="choice" role="menuitem" data-testid="open-claude" onClick={() => core.openDialog('claude', { folder: s.folder })}><span className="choice-tick"><Icon name="terminal" size={14} /></span><span><span className="choice-name">Continue a session from another agent…</span><span className="choice-about">Claude Code, Codex and others, with everything in it</span></span></button>}
       {terminal && <button className="choice" role="menuitem" data-testid="to-terminal" onClick={() => { navigator.clipboard?.writeText(terminal).then(() => core.toast('Copied. Paste it in your terminal to go on there.'), () => core.toast(terminal)); core.ui({ menu: null }); }}><span className="choice-tick"><Icon name="copy" size={14} /></span><span><span className="choice-name">Go on in the terminal</span><span className="choice-about">Copies the command for {core.provider(s.model.provider).name}</span></span></button>}
     </Pill>
   );

@@ -1,20 +1,4 @@
-// The preview and script frames get their own rules. They run code a model wrote, so they are cut off
-// from the app (no shared origin, no storage) and, unless the person allows it, from the internet.
-const frame = (net) => [
-  'sandbox allow-scripts allow-forms',
-  "default-src 'none'",
-  `script-src 'unsafe-inline' 'unsafe-eval' data: blob:${net}`,
-  `style-src 'unsafe-inline' data: blob:${net}`,
-  `img-src data: blob:${net}`,
-  `font-src data: blob:${net}`,
-  `media-src data: blob:${net}`,
-  `connect-src data: blob:${net}`,
-  `worker-src data: blob:${net}`,
-  net ? `frame-src${net}` : "frame-src 'none'",
-  "form-action 'none'",
-  "base-uri 'none'",
-  "frame-ancestors 'self'",
-].join('; ');
+import { FRAMES } from './lib/policy.js';
 
 const always = {
   'X-Content-Type-Options': 'nosniff',
@@ -24,7 +8,15 @@ const always = {
   'X-DNS-Prefetch-Control': 'off',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), midi=()',
 };
-const list = (headers) => Object.entries(headers).map(([key, value]) => ({ key, value }));
+const list = (all) => Object.entries(all).map(([key, value]) => ({ key, value }));
+const headers = async () => [
+  { source: '/:path*', headers: list(always) },
+  ...Object.entries(FRAMES).map(([name, { may, policy }]) => ({ source: `/sandbox/${name}`, headers: list({ 'Content-Security-Policy': `sandbox ${may}; ${policy}; frame-ancestors 'self'`, 'Cache-Control': 'no-store' }) })),
+];
+
+// Only for `npm run web`: plain files without a server, to be served at this path. What the headers say is written into the
+// pages there.
+const web = process.env.PLANARIA_WEB;
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -34,6 +26,7 @@ const nextConfig = {
     distDir: '.next-package',
     outputFileTracingExcludes: { '*': ['.git/**', 'release/**', ...['@img', 'sharp', '@next/swc*', 'typescript', 'caniuse-lite'].map((name) => `node_modules/${name}/**`)] },
   }),
+  ...(web === undefined ? { headers } : { output: 'export', basePath: web, env: { NEXT_PUBLIC_PLANARIA_WEB: '1' } }),
   reactStrictMode: true,
   poweredByHeader: false,
   compress: false, // local only, and compression would hold back live command output
@@ -43,14 +36,6 @@ const nextConfig = {
   // upgrade reminders. Run `npm audit` now and then instead.
   agentRules: false,
   experimental: { agentUpgrade: false },
-  async headers() {
-    return [
-      { source: '/:path*', headers: list(always) },
-      { source: '/sandbox/preview.html', headers: list({ 'Content-Security-Policy': frame(''), 'Cache-Control': 'no-store' }) },
-      { source: '/sandbox/preview-online.html', headers: list({ 'Content-Security-Policy': frame(' https: wss:'), 'Cache-Control': 'no-store' }) },
-      { source: '/sandbox/script.html', headers: list({ 'Content-Security-Policy': "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; frame-ancestors 'self'", 'Cache-Control': 'no-store' }) },
-    ];
-  },
 };
 
 export default nextConfig;

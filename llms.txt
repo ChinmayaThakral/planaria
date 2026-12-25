@@ -14,6 +14,10 @@ Install the command (Node.js 20.9 or newer; macOS, Windows or Linux), then run i
 Or download the app for macOS or Windows, which needs nothing else (on Windows, also install Git for Windows):
 https://github.com/ChinmayaThakral/planaria/releases/latest
 
+Or try the light version in a browser, without installing anything, also on a phone. Switching models, goals and teams
+work there. Folders, commands, plans and coding agents need the app or the command:
+https://chinmayathakral.github.io/planaria/app/
+
 ## Documentation
 
 - [README](README.md): what it is, how to start, how it compares, where it stands
@@ -23,6 +27,7 @@ https://github.com/ChinmayaThakral/planaria/releases/latest
 - [Connecting models](docs/models.md): plans, machines, keys, Tailscale, continuing sessions from other agents
 - [What a model gets to see](docs/context.md): switching models, every step or results first, rescue, second look, loading a whole project
 - [One goal, several models](docs/team.md): a goal every model works on until it is reached, a team (swarm) in which each model has the whole conversation, changing the main model in the middle of its work
+- [The light version](docs/web.md): what it can do in the browser, taking a conversation from one device to another, reaching your own machines from it
 - [Your own benchmark](docs/bench.md): the built-in bench and how to read its numbers
 - [Safety](docs/safety.md): what protects you, and what does not
 
