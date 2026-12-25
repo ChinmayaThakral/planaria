@@ -1,11 +1,14 @@
 // The same conversation in two windows: two tabs of one browser, or the desktop app and a browser, which share only the
 // copies on disk. Nothing that was said in either of them may get lost. Part of testing/run.mjs.
+import { readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
 const APP = 'http://localhost:8767/';
 const MOCK = 'http://127.0.0.1:8768';
 const KEY = 'fake-key-for-tests-1234';
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
-export async function twoWindows(browser, check, watch, port) {
+export async function twoWindows(browser, check, watch, port, disk) {
   const context = await browser.newContext({ viewport: { width: 1300, height: 850 } });
   context.setDefaultTimeout(15_000);
   await context.addInitScript(({ mock, key }) => {
@@ -161,6 +164,26 @@ export async function twoWindows(browser, check, watch, port) {
     const waits = await app.box.inputValue() === 'one more' && !(await app.said()).includes('You said: one more');
     await app.ask('one more');
     return waits && (await app.said()).includes('You said: one more') && (await app.titles()).length === 1;
+  });
+  await test('two places: a copy that lacks a message takes nothing away, and is whole again after that', async () => {
+    await sleep(1600);
+    await a.comeBack();
+    await a.until(async () => (await a.said()).includes('You said: one more'), 'the same start');
+    const file = (name) => path.join(disk, name);
+    const id = await a.page.evaluate(() => document.querySelector('[data-testid="session-row"].current').dataset.id);
+    const [lines, head] = [readFileSync(file(`${id}.jsonl`), 'utf8').trim().split('\n'), JSON.parse(readFileSync(file(`${id}.json`), 'utf8'))];
+    const lost = head.order[1];
+    writeFileSync(file(`${id}.jsonl`), `${lines.filter((line) => JSON.parse(line).id !== lost).join('\n')}\n`);
+    writeFileSync(file(`${id}.json`), JSON.stringify({ ...head, title: 'Fruit salad', seen: { ...head.seen, elsewhere: 1 }, saved: head.saved + 1 })); // it went on in a third place
+    const before = await a.said();
+    await a.comeBack();
+    await a.until(async () => (await a.titles()).join() === 'Fruit salad', 'the newer version');
+    await a.until(() => readFileSync(file(`${id}.jsonl`), 'utf8').includes(`"id":"${lost}"`), 'the message in the copy');
+    const kept = (await a.kept()).join('\n');
+    await a.menu('row-rename');
+    await a.at('rename-input').fill('Fruit');
+    await a.page.keyboard.press('Enter');
+    return await a.said() === before && !kept.includes('MISSING') && kept.includes('APPLE');
   });
   await test('two places: when both work at once, both versions stay', async () => {
     await sleep(1600);

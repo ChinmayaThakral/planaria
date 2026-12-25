@@ -1,6 +1,9 @@
 // The rules for paths and commands, without a browser and in a moment:   npm run check
 // They are the same on every system, so what Windows needs is checked on a Mac as well.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { fork } from 'node:child_process';
+import { once } from 'node:events';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { handover } from '../lib/agents.js';
@@ -444,8 +447,85 @@ same('it slept, and the words go on', givenUp({ far: true, every: 2, sleepAt: 10
   await start('goeson01');
   writeFileSync(at('goeson01.jsonl'), readFileSync(at('goeson01.jsonl')).subarray(0, -12)); // cut off, and then the work goes on
   const longer = { id: 'goeson01', title: 'My page', order: ['m1', 'm2', 'm3', 'm4'], seen: { here: 4 }, saved: 6000 };
-  await copy('save', { id: 'goeson01', head: longer, items: [{ id: 'm4', type: 'user', text: 'More' }], seen: longer.seen, saved: longer.saved });
-  same('damaged copies: what is added later is not swallowed', (await copy('read', { id: 'goeson01' })).items.map((it) => it.id).join(' '), 'm1 m2 m4');
+  const save = (more) => copy('save', { id: 'goeson01', head: longer, seen: longer.seen, saved: longer.saved, ...more });
+  const m4 = { id: 'm4', type: 'user', text: 'More' };
+  same('damaged copies: what the page adds shows that something is missing', (await save({ items: [m4] })).error, 'The copy lacks some messages.');
+  same('damaged copies: until all of it comes, the last whole version counts', (await back('goeson01'))[0], ['as it was', count]);
+  const first = await save({ items: talk.slice(0, 2), fresh: true, head: undefined });
+  same('damaged copies: and also while it comes in parts', [first, (await back('goeson01'))[0]], [{ ok: true }, ['as it was', count]]);
+  await save({ items: [talk[2], m4] });
+  same('damaged copies: then it is whole again', (await copy('read', { id: 'goeson01' })).items.map((it) => it.id).join(' '), 'm1 m2 m3 m4');
+  await save({ items: talk.slice(0, 1), fresh: true, head: undefined }); // and then the browser is closed
+  same('damaged copies: half a list never takes the place of a whole one', (await copy('read', { id: 'goeson01' })).items.map((it) => it.id).join(' '), 'm1 m2 m3 m4');
+  mkdirSync(at('goeson01.lock')); // left behind by a server that was ended in the middle
+  utimesSync(at('goeson01.lock'), new Date(Date.now() - 60_000), new Date(Date.now() - 60_000));
+  const began = Date.now();
+  same('damaged copies: a mark that was left behind stops nobody', [(await save({ items: [...talk, m4], fresh: true, head: { ...longer, title: 'New' }, saved: 7000 })).ok, Date.now() - began < 5000], [true, true]);
+  same('damaged copies: nothing is left lying around', readdirSync(at('')).filter((n) => /goeson01\.(?!jsonl?$)/.test(n)), []);
+  rmSync(place, { recursive: true, force: true });
+}
+
+// ---------- two servers at the same time ----------
+
+// The app and the command keep the same files. Here both save the same conversation at the same moment, again and again.
+// Exactly one may get through, and the copy has to be whole afterwards.
+{
+  const place = mkdtempSync(path.join(os.tmpdir(), 'planaria-rules-'));
+  // Pretends to be OpenAI: a token for a new sign-in works once, and whoever comes with an old one ends the sign-in.
+  let [token, renewed] = [1, 0];
+  const openai = createServer((req, res) => {
+    let body = '';
+    req.on('data', (part) => { body += part; }).on('end', () => {
+      const give = (status, data) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(data)); };
+      if (req.method === 'GET') { give(req.headers.authorization === `Bearer access-${token}` ? 200 : 401, {}); return; }
+      if (new URLSearchParams(body).get('refresh_token') !== `renew-${token}`) { token = 0; give(400, { error: 'invalid_grant' }); return; }
+      token++; renewed++;
+      give(200, { access_token: `access-${token}`, refresh_token: `renew-${token}`, expires_in: 3600 });
+    });
+  }).listen(0, '127.0.0.1');
+  await once(openai, 'listening');
+  const service = `http://127.0.0.1:${openai.address().port}`;
+  const start = async () => {
+    const child = fork(path.join(import.meta.dirname, 'second.mjs'), { env: { ...process.env, PLANARIA_HOME: place, PLANARIA_CHATGPT_AUTH: service, PLANARIA_CHATGPT_API: service } });
+    const open = new Map();
+    await once(child, 'message');
+    child.on('message', ({ n, got }) => { open.get(n)(got); open.delete(n); });
+    return { ask: (op, args) => new Promise((given) => { const n = open.size + Math.random(); open.set(n, given); child.send({ n, op, ...args }); }), end: () => child.kill() };
+  };
+  const [app, command] = await Promise.all([start(), start()]);
+  const item = (id) => ({ id, type: 'user', text: id.repeat(300) });
+  for (const [how, parts] of [['at once', 1], ['in three parts', 3]]) {
+    const came = { both: 0, nobody: 0, gaps: 0 };
+    for (let i = 0; i < 25; i++) {
+      const id = `both${parts}x${i}`;
+      const talk = ['m1', 'm2', 'm3', 'm4', 'm5'].map(item);
+      const save = (who, items, all, seen, saved, more = {}) => who.ask('copies', { what: 'save', id, items, seen, saved, head: { id, title: 'Both', order: all.map((it) => it.id), seen, saved }, ...more });
+      await save(app, talk, talk, { app: 1 }, 10, { fresh: true });
+      const all = [...talk, item('from-the-browser')];
+      const [a, b] = await Promise.all([
+        save(app, [item('from-the-app')], [...talk, item('from-the-app')], { app: 2 }, 20),
+        (async () => {
+          let got;
+          for (let k = 0; k < parts && !got?.error; k++) got = await save(command, all.slice((k * all.length) / parts, ((k + 1) * all.length) / parts), all, { app: 1, browser: 1 }, 21, { fresh: k === 0, ...(k < parts - 1 && { head: undefined }) });
+          return got;
+        })(),
+      ]);
+      const { head, items } = await app.ask('copies', { what: 'read', id });
+      if (a.ok && b.ok) came.both++;
+      if (!a.ok && !b.ok) came.nobody++;
+      if (items.length !== head.order.length) came.gaps++;
+    }
+    same(`two servers save at the same moment, ${how}`, came, { both: 0, nobody: 0, gaps: 0 });
+  }
+  const signIn = path.join(place, 'chatgpt.json');
+  const heard = [];
+  for (let i = 0; i < 5; i++) {
+    writeFileSync(signIn, JSON.stringify({ client: 'c', ...(existsSync(signIn) ? JSON.parse(readFileSync(signIn, 'utf8')) : { access_token: 'access-1', refresh_token: 'renew-1' }), until: 0 })); // it has run out
+    heard.push(...await Promise.all([app, command].map((who) => who.ask('chatgpt', { what: 'models' }))));
+  }
+  same('two servers renew one sign-in', [heard.filter((x) => x.status !== 200), renewed], [[], 5]);
+  for (const x of [app, command]) x.end();
+  openai.close();
   rmSync(place, { recursive: true, force: true });
 }
 

@@ -83,7 +83,7 @@ if (!process.argv[2] || /two windows/i.test(process.argv[2])) {
   serve(TESTING, port);
   await up(`http://127.0.0.1:${port}/`);
   await page.close();
-  await twoWindows(browser, check, watch, port);
+  await twoWindows(browser, check, watch, port, path.join(history, 'home', 'sessions'));
 }
 if (!process.argv[2] || /pass/i.test(process.argv[2])) await withPass();
 if (packaged && !program && (!process.argv[2] || /command:/i.test(process.argv[2]))) await theCommand(check);

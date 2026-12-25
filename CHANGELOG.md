@@ -53,6 +53,8 @@ Fixed:
 - Files with the line ends of Windows keep them when a model writes them anew or edits a few lines.
 - A file pattern with many stars could stop the local server.
 - After a power cut, a damaged file could hide a whole conversation. It is put together again from its messages.
+- A copy on disk that had lost messages could take the place of a whole conversation. What it lacks is filled in from the
+  browser now, and a copy only counts when every message is in it.
 - One message that could not be drawn ended the whole page. Now only that one is shown as plain text.
 - With two tabs open, the one that saved last could write over messages, typed text and keys of the other.
 - Pictures of a waiting message were lost after Stop, and attached ones after a look at another session.
