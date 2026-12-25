@@ -45,9 +45,9 @@ function ours() {
   if (!Number.isInteger(pid) || pid < 2) return 0;
   try { process.kill(pid, 0); return /next-server|next\/dist|server\.js/.test(commandOf(pid)) ? pid : 0; } catch { return 0; }
 }
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 // Not with fetch: on a Mac, some versions of Node end the whole program when a server hangs up right after the
 // connection, for example while it stops (github.com/nodejs/undici/issues/5544).
-const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 const answers = (url = URL_) => new Promise((resolve) => {
   get(`${url}/`, { timeout: 2000 }, (res) => { res.destroy(); resolve(true); }).on('timeout', function late() { this.destroy(); }).on('error', () => resolve(false));
 });
