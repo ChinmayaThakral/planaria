@@ -105,6 +105,18 @@ jobs:
           "APP=$env:LOCALAPPDATA\Programs\Planaria\Planaria.exe" >> $env:GITHUB_ENV
           (Get-Item "$env:LOCALAPPDATA\Programs\Planaria\Planaria.exe").VersionInfo | Format-List FileDescription, ProductName, ProductVersion
           (Get-Item 'HKCU:\Software\Classes\Directory\shell\Planaria\command').GetValue('')
+      - name: Install it over a running one, as for an update
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Start-Process $env:APP
+          for ($i = 0; $i -lt 300 -and -not (Get-NetTCPConnection -LocalPort 8769 -State Listen -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 200 }
+          Start-Sleep 3
+          "running: $((Get-Process Planaria).Count) processes"
+          $done = Start-Process ".\$env:FILE" '/VERYSILENT', '/TASKS=foldermenu', "/LOG=$env:RUNNER_TEMP\update.log" -Wait -PassThru
+          $left = @(Get-Process Planaria -ErrorAction SilentlyContinue).Count
+          "exit code $($done.ExitCode), $left processes left"
+          if ($done.ExitCode -or $left) { Get-Content "$env:RUNNER_TEMP\update.log" -Tail 60; exit 1 }
       - run: node testing/desktop.mjs "$APP"
         shell: bash
       - run: PLANARIA_APP="$APP" npm test
