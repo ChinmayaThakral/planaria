@@ -1,0 +1,118 @@
+# Makes the desktop apps from the package that people install, and tries each of them the way people get it: from the disk
+# image on a Mac, from the installer on Windows. A release takes its files from here.
+name: Apps
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: &paths ['desktop/**', 'lib/server/**', 'scripts/package.mjs', 'testing/desktop.mjs', 'package-lock.json', '.github/workflows/apps.yml']
+  pull_request:
+    paths: *paths
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Pinned to commits, because a tag can be moved.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: npm run package
+      - run: npm pack && mv planaria-code-*.tgz planaria.tgz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: planaria.tgz
+          retention-days: 5
+
+  build:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+      - run: tar -xzf planaria.tgz --strip-components=1 package/dist
+      - run: node desktop/build.mjs arm64
+      - run: node desktop/build.mjs x64
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apps-${{ matrix.os }}
+          path: |
+            release/*.dmg
+            release/*.exe
+          compression-level: 0 # they are compressed already
+          retention-days: 5
+
+  try:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { on: macos-latest, from: macos-latest, file: Planaria-mac-apple-silicon.dmg }
+          - { on: macos-15-intel, from: macos-latest, file: Planaria-mac-intel.dmg }
+          - { on: windows-latest, from: windows-latest, file: Planaria-windows-x64.exe }
+          - { on: windows-11-arm, from: windows-latest, file: Planaria-windows-arm64.exe }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 30
+    env:
+      FILE: ${{ matrix.file }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apps-${{ matrix.from }}
+      - run: npm install --no-save --ignore-scripts playwright && npx playwright install chromium
+      - name: Copy the app out of the disk image
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/image" "$FILE"
+          ditto "$RUNNER_TEMP/image/Planaria.app" "$RUNNER_TEMP/Planaria.app"
+          hdiutil detach "$RUNNER_TEMP/image"
+          codesign --verify --deep --strict "$RUNNER_TEMP/Planaria.app"
+          echo "APP=$RUNNER_TEMP/Planaria.app/Contents/MacOS/Planaria" >> "$GITHUB_ENV"
+      - name: Install
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $done = Start-Process ".\$env:FILE" '/VERYSILENT', '/TASKS=foldermenu', "/LOG=$env:RUNNER_TEMP\setup.log" -Wait -PassThru
+          if ($done.ExitCode) { Get-Content "$env:RUNNER_TEMP\setup.log" -Tail 40; exit 1 }
+          "APP=$env:LOCALAPPDATA\Programs\Planaria\Planaria.exe" >> $env:GITHUB_ENV
+          (Get-Item "$env:LOCALAPPDATA\Programs\Planaria\Planaria.exe").VersionInfo | Format-List FileDescription, ProductName, ProductVersion
+          (Get-Item 'HKCU:\Software\Classes\Directory\shell\Planaria\command').GetValue('')
+      - run: node testing/desktop.mjs "$APP"
+        shell: bash
+      - run: PLANARIA_APP="$APP" npm test
+        shell: bash
+      - name: Remove it again
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Start-Process "$env:LOCALAPPDATA\Programs\Planaria\unins000.exe" '/VERYSILENT' -Wait
+          for ($i = 0; $i -lt 50 -and (Test-Path "$env:LOCALAPPDATA\Programs\Planaria"); $i++) { Start-Sleep -Milliseconds 200 }
+          if (Test-Path "$env:LOCALAPPDATA\Programs\Planaria") { Get-ChildItem -Recurse "$env:LOCALAPPDATA\Programs\Planaria" | Select-Object -First 20 FullName; exit 1 }
+          if (Test-Path 'HKCU:\Software\Classes\Directory\shell\Planaria') { 'The menu entry is still there.'; exit 1 }

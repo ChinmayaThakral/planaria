@@ -18,6 +18,7 @@ jobs:
           - { os: macos-latest, browser: chromium }
           - { os: ubuntu-latest, browser: firefox }
           - { os: macos-latest, browser: webkit } # the engine of Safari
+          - { os: windows-latest, browser: chromium }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -31,6 +32,8 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm audit --audit-level=high
       - run: npm run check
+      - run: node testing/windows.mjs # what is different on Windows, without a browser
+        if: runner.os == 'Windows'
       - run: npm install --no-save --ignore-scripts playwright && npx playwright install --with-deps ${{ matrix.browser }}
       # The tests run on the package that people install, so a file missing from it is noticed here.
       - run: npm run package
