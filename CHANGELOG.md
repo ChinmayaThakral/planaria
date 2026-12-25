@@ -16,6 +16,8 @@ sessions along.
 
 Fixed:
 
+- With "Results first", a coding agent was told that every step is in a log, but the log held only the first
+  one. It holds all of them now, and long ones can be read to the last character.
 - With two tabs open, the one that saved last could write over messages, typed text and keys of the other.
 - Pictures of a waiting message were lost after Stop, and attached ones after a look at another session.
 

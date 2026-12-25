@@ -1,5 +1,6 @@
 // The rules for paths and commands, without a browser and in a moment:   npm run check
 // They are the same on every system, so what Windows needs is checked on a Mac as well.
+import { lookBack } from '../lib/context.js';
 import { fromFolder, isElsewhere } from '../lib/glob.js';
 import { drivePath, isSystemFolder, oddName, shortName } from '../lib/server/windows.js';
 import { INSTALL_HINT, cleanPath, commandRisks } from '../lib/tools.js';
@@ -51,6 +52,28 @@ for (const [command, ...want] of [
   ['cmdkey /list', KEYS], ['cd C:/Users', OUTSIDE], ['cd ..\\other', OUTSIDE], ['type %USERPROFILE%\\x', OUTSIDE], ['echo hi > C:/x.txt', OUTSIDE],
 ]) same(`risks of ${command}`, commandRisks(command), want);
 for (const command of ['npm install left-pad', 'pip install x', 'winget install Git.Git', 'choco install git', 'scoop install jq']) same(`${command} installs`, Boolean(INSTALL_HINT(command)), true);
+
+// ---------- the log: every step, to its last character ----------
+
+const LONG = [300, 50, 5000, 10, 999, 1000, 1001, 2500, 1].map((n, i) => ({ said: `begin${i} ${`${i}`.repeat(n)} end${i}` }));
+const log = LONG.flatMap(({ said }, i) => [{ type: 'assistant', id: `s${i}`, text: said, calls: [{ id: `c${i}`, name: 'run_command', args: '{}' }], gone: i === 1 }, { type: 'tool', id: `r${i}`, callId: `c${i}`, output: `out${i}` }]);
+const whole = lookBack(log, { from: 1, to: Infinity }, { most: Infinity });
+same('the file for an agent holds every step', LONG.filter((_, i) => i !== 1).every(({ said }) => whole.includes(said)), true);
+same('but not an attempt that was taken back', whole.includes('begin1 '), false);
+function readOn(ask) { // the way a model does it: it follows the last line of each page
+  const pages = [];
+  for (let next = ask; next && pages.length < 40;) {
+    const got = lookBack(log, next, { most: 1000 });
+    const on = /\n\n\[[^\]]*Go on with (the same words and )?from: (\d+), to: (\d+)(?:, part: (\d+))?\.\]$/.exec(got);
+    pages.push({ text: on ? got.slice(0, on.index) : got, piece: Boolean(on?.[4]) });
+    next = on && { from: on[2], to: on[3], part: on[4], find: on[1] ? ask.find : undefined };
+  }
+  return pages.map((p) => p.text + (p.piece ? '' : '\n\n')).join('').trimEnd();
+}
+same('page by page it is the same, word for word', readOn({ from: 1, to: 99 }), whole);
+same('also with words', readOn({ find: 'OUT' }), whole);
+same('one step', lookBack(log, { from: 3 }).startsWith('### Step 3\nbegin3 '), true);
+same('the newest', lookBack(log).startsWith('### Step 8\nbegin8 '), true);
 
 console.log(wrong.length ? `${wrong.length} of ${done} rules are wrong:\n  ${wrong.join('\n  ')}` : `${done} rules are right`);
 process.exit(wrong.length ? 1 : 0);
