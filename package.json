@@ -44,10 +44,10 @@
     "node": ">=20.9.0"
   },
   "scripts": {
-    "dev": "NEXT_TELEMETRY_DISABLED=1 next dev -H 127.0.0.1 -p 8766",
-    "build": "NEXT_TELEMETRY_DISABLED=1 next build",
-    "start": "NEXT_TELEMETRY_DISABLED=1 next start -H 127.0.0.1 -p 8766",
-    "start:test": "NEXT_TELEMETRY_DISABLED=1 next start -H 127.0.0.1 -p 8767",
+    "dev": "node scripts/next.mjs dev -H 127.0.0.1 -p 8766",
+    "build": "node scripts/next.mjs build",
+    "start": "node scripts/next.mjs start -H 127.0.0.1 -p 8766",
+    "start:test": "node scripts/next.mjs start -H 127.0.0.1 -p 8767",
     "test": "node testing/run.mjs",
     "package": "node scripts/package.mjs",
     "check": "node scripts/check-conventions.mjs",

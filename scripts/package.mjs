@@ -27,13 +27,16 @@ const needed = ['.next-package', 'BUILD_ID', 'lib', 'node_modules', 'package.jso
 const odd = readdirSync(dist).filter((name) => !needed.includes(name));
 if (odd.length) { console.error(`The build packed things that do not belong: ${odd.join(', ')}. Look for file names in lib/server that it could not follow.`); process.exit(1); }
 
-// The build notes the folder it ran in, which would tell everybody the name of your account.
+// The build notes the folder it ran in, which would tell everybody the name of your account. On Windows it writes that
+// folder in three ways.
+const names = [...new Set([JSON.stringify(root).slice(1, -1), root, root.replaceAll('\\', '/')])];
 for (const file of files(dist)) {
   if (!/\.(js|json|mjs|cjs|map|rsc|html|body|meta)$/.test(file)) continue;
   const text = readFileSync(file, 'utf8');
-  if (text.includes(root)) writeFileSync(file, text.replaceAll(root, '.'));
+  const clean = names.reduce((t, name) => t.replaceAll(name, '.'), text);
+  if (clean !== text) writeFileSync(file, clean);
 }
-const left = files(dist).filter((file) => readFileSync(file).includes(root));
+const left = files(dist).filter((file) => { const bytes = readFileSync(file); return names.some((name) => bytes.includes(name)); });
 if (left.length) { console.error(`These files still name ${root}:\n${left.join('\n')}`); process.exit(1); }
 if (!existsSync(path.join(dist, 'server.js'))) { console.error('The build made no server.js.'); process.exit(1); }
 rmSync(from, { recursive: true, force: true });

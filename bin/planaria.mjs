@@ -25,6 +25,8 @@ const LOG = path.join(HOME, 'server.log');
 // Only a browser that this command opened may use the server. Other accounts, containers and sandboxed apps on this
 // computer can reach the port too, but they cannot read this file.
 const PASS = path.join(HOME, 'server.pass');
+const WINDOWS = process.platform === 'win32';
+const SYSTEM32 = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32');
 
 const fail = (text) => { console.error(`planaria: ${text}`); process.exit(1); };
 const read = (file) => { try { return readFileSync(file, 'utf8'); } catch { return ''; } };
@@ -32,11 +34,14 @@ const tail = (n) => read(LOG).trimEnd().split('\n').slice(-n).join('\n');
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const has = (command) => spawnSync('sh', ['-c', 'command -v "$1"', 'sh', command], { stdio: 'ignore' }).status === 0;
 
+const commandOf = (pid) => (WINDOWS
+  ? execFileSync(path.join(SYSTEM32, 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', `(Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}').CommandLine`], { windowsHide: true })
+  : execFileSync('ps', ['-o', 'command=', '-p', String(pid)])).toString();
 // The number of our server. Only a process that really is one counts, not whatever got the same number later.
 function ours() {
   const pid = Number(read(PID).split('\n')[0]);
   if (!Number.isInteger(pid) || pid < 2) return 0;
-  try { process.kill(pid, 0); return /next-server|next\/dist|server\.js/.test(execFileSync('ps', ['-o', 'command=', '-p', String(pid)]).toString()) ? pid : 0; } catch { return 0; }
+  try { process.kill(pid, 0); return /next-server|next\/dist|server\.js/.test(commandOf(pid)) ? pid : 0; } catch { return 0; }
 }
 // Not with fetch: on a Mac, some versions of Node end the whole program when a server hangs up right after the
 // connection, for example while it stops (github.com/nodejs/undici/issues/5544).
@@ -55,7 +60,8 @@ const ready = existsSync(inApp('dist/server.js')) && code <= newest(inApp('dist/
 const version = () => `${APP} ${read(inApp(ready ? 'dist/BUILD_ID' : '.next/BUILD_ID')).trim()}`;
 
 function build() {
-  const npm = (...args) => spawnSync('npm', args, { cwd: APP, encoding: 'utf8', env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1' } });
+  const [program, ...first] = WINDOWS ? [process.execPath, path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js')] : ['npm'];
+  const npm = (...args) => spawnSync(program, [...first, ...args], { cwd: APP, encoding: 'utf8', env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1' } });
   if (!code) fail('this copy has neither a finished build nor its source.');
   if (!existsSync(inApp('node_modules/next'))) {
     console.log('Installing the three packages it needs…');
@@ -76,7 +82,7 @@ async function start() {
   const log = openSync(LOG, 'a', 0o600);
   const args = ready ? ['server.js'] : ['node_modules/next/dist/bin/next', 'start', '-H', '127.0.0.1', '-p', String(PORT)];
   const child = spawn(process.execPath, args, {
-    cwd: ready ? inApp('dist') : APP, detached: true, stdio: ['ignore', log, log],
+    cwd: ready ? inApp('dist') : APP, detached: true, stdio: ['ignore', log, log], windowsHide: true,
     env: { ...process.env, NODE_ENV: 'production', HOSTNAME: '127.0.0.1', PORT: String(PORT), NEXT_TELEMETRY_DISABLED: '1', PLANARIA_PASS: read(PASS) },
   });
   closeSync(log);
@@ -95,7 +101,7 @@ async function address(folder) {
   const headers = { 'Content-Type': 'application/json', 'X-Planaria': '1', 'X-Planaria-Pass': read(PASS) };
   const { code } = await fetch(`${URL_}/api/local`, { method: 'POST', headers, body: JSON.stringify({ op: 'code' }) }).then((r) => r.json(), () => ({}));
   // The app asks before it opens the folder, because a link on a website could look the same.
-  const parts = [code && `code=${code}`, folder && `folder=${encodeURIComponent(folder)}`].filter(Boolean);
+  const parts = [code && `code=${code}`, folder && `folder=${encodeURIComponent(WINDOWS ? folder.replaceAll('\\', '/') : folder)}`].filter(Boolean);
   return `${URL_}/${parts.length ? `#${parts.join('&')}` : ''}`;
 }
 
@@ -107,6 +113,15 @@ function open(url, window) {
       console.log('No Chrome, Edge or Brave found, so it opens in your usual browser.');
     }
     if (run('open', url)) return true;
+  } else if (WINDOWS) {
+    if (window) {
+      const { ProgramFiles, 'ProgramFiles(x86)': older, LOCALAPPDATA } = process.env;
+      const files = ['Google\\Chrome\\Application\\chrome.exe', 'Microsoft\\Edge\\Application\\msedge.exe', 'BraveSoftware\\Brave-Browser\\Application\\brave.exe'].flatMap((name) => [ProgramFiles, older, LOCALAPPDATA].filter(Boolean).map((dir) => path.join(dir, name)));
+      const browser = files.find((file) => existsSync(file));
+      if (browser) { spawn(browser, [`--app=${url}`], { detached: true, stdio: 'ignore' }).on('error', () => console.log(`Open ${url}`)).unref(); return true; }
+      console.log('No Chrome, Edge or Brave found, so it opens in your usual browser.');
+    }
+    if (run(path.join(SYSTEM32, 'rundll32.exe'), 'url.dll,FileProtocolHandler', url)) return true;
   } else for (const command of ['wslview', 'xdg-open']) if (has(command) && run(command, url)) return true;
   console.log(`Open ${url}`);
   return false;
@@ -114,7 +129,6 @@ function open(url, window) {
 
 const args = process.argv.slice(2);
 const [major, minor] = process.versions.node.split('.').map(Number);
-if (process.platform === 'win32') fail('on Windows it runs inside WSL. Open a WSL terminal and start it there.');
 if (major < 20 || (major === 20 && minor < 9)) fail(`this needs Node.js 20.9 or newer, and you have ${process.version}`);
 mkdirSync(HOME, { recursive: true, mode: 0o700 });
 const window = ['-w', '--window'].includes(args[0]) && Boolean(args.shift());

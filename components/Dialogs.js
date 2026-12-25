@@ -231,7 +231,7 @@ function Folder({ s }) {
   return (
     <Dialog title="Open a project folder">
       <form className="own-answer" onSubmit={(e) => { e.preventDefault(); go(typed); }}><button type="button" className="button" onClick={() => at?.parent && go(at.parent, typed)} disabled={!at?.parent} data-testid="folder-up">Up</button><input className="mono" value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Folder path" data-testid="folder-path" spellCheck={false} /><button className="button" data-testid="folder-go">Go</button></form>
-      <div className="folders" data-testid="folder-list">{at?.folders.map((f) => <button key={f} onClick={() => go(`${at.path === '/' ? '' : at.path}/${f}`, typed)} data-testid="folder-item"><Icon name="folder" size={14} />{f}</button>)}{at && !at.folders.length && <p className="empty">No folders in here.</p>}</div>
+      <div className="folders" data-testid="folder-list">{at?.folders.map((f) => <button key={f} onClick={() => go(`${at.path.replace(/\/$/, '')}/${f}`, typed)} data-testid="folder-item"><Icon name="folder" size={14} />{f}</button>)}{at && !at.folders.length && <p className="empty">No folders in here.</p>}</div>
       {error && <p className="bad" data-testid="folder-error">{error}</p>}
       {at?.why && <p className="hint" data-testid="folder-why">{at.why}</p>}
       {making !== null && <form className="own-answer" onSubmit={make}><input autoFocus value={making} onChange={(e) => setMaking(e.target.value)} placeholder="Name of the new folder" data-testid="folder-new-name" /><button className="button" data-testid="folder-create">Create</button></form>}
