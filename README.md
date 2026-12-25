@@ -256,7 +256,7 @@ Claude Code follow their own settings. [All of it, with the limits](docs/safety.
 
 | | |
 |---|---|
-| **Works, and is tested** | 169 browser tests with pretend models and a pretend agent, on every change, on Linux and macOS, in the engines of Chrome, Firefox and Safari. They run on the very package you install |
+| **Works, and is tested** | More than 160 browser tests with pretend models and a pretend agent, on every change, on Linux and macOS, in the engines of Chrome, Firefox and Safari. They run on the very package you install |
 | **Tried with real programs** | Ollama with small models up to DeepSeek R1 8B. Claude Code, Codex, OpenCode and Qwen Code were started and driven, without an account behind them |
 | **Not measured** | Real work on paid plans and keys over a longer time. Google Antigravity and Cursor. How much rescue and second look help with real models |
 | **Not there** | Subagents, MCP, hooks and skills of its own (agents such as Claude Code bring theirs), a sandbox around commands, Windows without WSL |
