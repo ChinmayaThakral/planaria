@@ -12,6 +12,16 @@ const place = (el) => {
   if (right > window.innerWidth - 8) el.style.left = `${el.offsetLeft - (right - window.innerWidth + 8)}px`;
 };
 
+// A menu stays inside the window, also when the window gets smaller.
+export function useInside(box) {
+  useLayoutEffect(() => place(box.current));
+  useEffect(() => {
+    const again = () => { Object.assign(box.current.style, { left: '', maxHeight: '' }); place(box.current); };
+    window.addEventListener('resize', again);
+    return () => window.removeEventListener('resize', again);
+  }, [box]);
+}
+
 // A menu by keyboard: the focus goes into it, the arrow keys move it, and when the menu closes it goes back to the button
 // that opened it. Else the keyboard would start at the top of the page again.
 export function useMenuKeys(box) {
@@ -31,16 +41,11 @@ export function useMenuKeys(box) {
   }, [box]);
 }
 
-// A menu that opens upwards and stays inside the window, also when the window gets smaller.
+// A menu that opens upwards.
 export function Above({ className = '', ...rest }) {
   const box = useRef(null);
-  useLayoutEffect(() => place(box.current));
+  useInside(box);
   useMenuKeys(box);
-  useEffect(() => {
-    const again = () => { Object.assign(box.current.style, { left: '', maxHeight: '' }); place(box.current); };
-    window.addEventListener('resize', again);
-    return () => window.removeEventListener('resize', again);
-  }, []);
   return <div ref={box} className={`menu above ${className}`} {...rest} />;
 }
 

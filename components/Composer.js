@@ -3,7 +3,15 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as core from '../lib/core.js';
 import { dollars } from './ContextBar.js';
 import { Icon } from './icons.js';
-import ModelPicker, { Above, TeamPicker } from './ModelPicker.js';
+import ModelPicker, { Above, TeamPicker, useInside } from './ModelPicker.js';
+
+// Commands or files to choose from. The one that Enter would take is always in sight.
+function Suggestions({ pick, ...rest }) {
+  const box = useRef(null);
+  useInside(box);
+  useLayoutEffect(() => { box.current.children[pick]?.scrollIntoView({ block: 'nearest' }); }, [pick]);
+  return <div ref={box} className="menu above" role="listbox" id="suggestions" {...rest} />;
+}
 
 export default function Composer({ s }) {
   const { state } = core;
@@ -64,9 +72,9 @@ export default function Composer({ s }) {
       {s.goal && <Goal s={s} idle={!r.working && !r.watching} input={input} />}
       <div className="composer" data-testid="composer" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); attach([...e.dataTransfer.files]); }}>
         {options.length > 0 && (
-          <div className="menu above" role="listbox" id="suggestions" aria-label={files ? 'Files' : 'Commands'} data-testid={files ? 'file-menu' : 'slash-menu'}>
-            {options.map((o, i) => <button key={o.name || o} id={`suggestion-${i}`} role="option" aria-selected={i === pick} className={i === pick ? 'on' : ''} data-testid="menu-option" onMouseEnter={() => setAt(i)} onMouseDown={(e) => { e.preventDefault(); choose(o); }}>{o.name ? <><span className="mono">/{o.name}</span><span className="quiet">{o.about}</span></> : <><Icon name="file" size={14} /><span className="mono">{o}</span></>}</button>)}
-          </div>
+          <Suggestions pick={pick} aria-label={files ? 'Files' : 'Commands'} data-testid={files ? 'file-menu' : 'slash-menu'}>
+            {options.map((o, i) => <button key={o.name || o} id={`suggestion-${i}`} role="option" aria-selected={i === pick} className={i === pick ? 'on' : ''} data-testid="menu-option" onMouseMove={() => { if (i !== pick) setAt(i); }} onMouseDown={(e) => { e.preventDefault(); choose(o); }}>{o.name ? <><span className="mono">/{o.name}</span><span className="quiet">{o.about}</span></> : <><Icon name="file" size={14} /><span className="mono">{o}</span></>}</button>)}
+          </Suggestions>
         )}
         {images.length > 0 && <div className="shots" data-testid="attachments">{images.map((src, i) => <span key={i} className="shot"><img src={src} alt={`Attachment ${i + 1}`} /><button className="icon-button" aria-label="Remove image" onClick={() => setImages(images.filter((_, j) => j !== i))}><Icon name="x" size={12} /></button></span>)}{seesNot && <span className="hint">This model cannot see images.</span>}</div>}
         <textarea ref={input} rows={1} value={text} onChange={change} onKeyDown={keys} onPaste={paste} data-testid="composer-input" aria-label="Message" aria-autocomplete="list" aria-controls={options.length ? 'suggestions' : undefined} aria-activedescendant={options.length ? `suggestion-${pick}` : undefined} placeholder={r.working ? 'Add something. It is sent at the next step.' : r.watching ? 'Another window is at work here. You can send when it is done.' : 'Describe what to build or change. / for commands, @ for files'} />

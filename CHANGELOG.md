@@ -52,7 +52,7 @@ Fixed:
 - Pictures of a waiting message were lost after Stop, and attached ones after a look at another session.
 - A model that was picked during a turn was ignored when the stronger one could not step in.
 - Some services refused to go on after Stop, because the conversation ended with a reply.
-- A menu could end up outside of the window when the window became smaller.
+- Menus, the list of commands and the table of costs stay inside small windows, also when they are zoomed in or on a phone.
 
 ## 0.1.0, 2026-12-25
 
