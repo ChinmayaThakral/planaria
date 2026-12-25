@@ -456,7 +456,7 @@
   test('background: start, read, see it in Tasks, stop', async () => { await mode('bypass'); const id = /p[0-9a-f]{4}/.exec(await ask('bg start'))[0]; await wait(500); has(await ask('bg read'), 'running', 'read'); await tab('tasks'); const card = () => all('proc').find((p) => p.dataset.id === id); has((await until(card, 'the process')).textContent, 'tick', 'output'); await ask('bg stop'); await until(() => card()?.dataset.running !== 'true', 'it to stop'); const second = /p[0-9a-f]{4}/.exec(await ask('bg start'))[0]; const other = await until(() => all('proc').find((p) => p.dataset.id === second), 'the second one'); other.querySelector('[data-testid="proc-stop"]').click(); await until(() => all('proc').find((p) => p.dataset.id === second)?.dataset.running === 'false', 'the Stop button to work'); await mode('ask'); });
 
   test('an answer that is cut off counts as an error, not as an empty one', async () => {
-    await tab('files'); const before = errors.length; let asked = 0; instead = (body) => (/"op":"procs"/.test(body) ? (asked++, { cut: '{"pro' }) : null); await tab('tasks'); await until(() => asked, 'the question'); await wait(200); instead = null; same(errors.slice(before).join(), '', 'page errors'); ok(one('pane') && text('pane').includes('Nothing is running'), 'the tab still works');
+    await tab('files'); const before = errors.length; let asked = 0; instead = (body) => (/"op":"procs"/.test(body) ? (asked++, { cut: '{"pro' }) : null); await tab('tasks'); await until(() => asked, 'the question'); await wait(200); instead = null; same(errors.slice(before).join(), '', 'page errors'); ok(all('proc').length > 0, 'the list is as it was');
   });
 
   // ---------- coding agents on this computer ----------
