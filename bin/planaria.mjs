@@ -5,6 +5,7 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { get } from 'node:http';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,7 +38,11 @@ function ours() {
   if (!Number.isInteger(pid) || pid < 2) return 0;
   try { process.kill(pid, 0); return /next-server|next\/dist|server\.js/.test(execFileSync('ps', ['-o', 'command=', '-p', String(pid)]).toString()) ? pid : 0; } catch { return 0; }
 }
-const answers = (url = URL_) => fetch(`${url}/`, { signal: AbortSignal.timeout(2000) }).then(() => true, () => false);
+// Not with fetch: on a Mac, some versions of Node end the whole program when a server hangs up right after the
+// connection, for example while it stops (github.com/nodejs/undici/issues/5544).
+const answers = (url = URL_) => new Promise((resolve) => {
+  get(`${url}/`, { timeout: 2000 }, (res) => { res.destroy(); resolve(true); }).on('timeout', function late() { this.destroy(); }).on('error', () => resolve(false));
+});
 
 const newest = (file) => {
   const s = statSync(file, { throwIfNoEntry: false });
