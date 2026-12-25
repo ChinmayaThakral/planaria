@@ -82,7 +82,7 @@ function Plan() {
   if (account.signedIn) return <div className="key"><span data-testid="plan-email">Signed in as {account.email || 'you'}</span><span className="quiet">{got?.loading ? 'checking' : got?.models ? `${got.models.length} models` : ''}</span><span className="grow" /><button className="button small" data-testid="plan-signout" onClick={core.signOutChatgpt}>Sign out</button>{got?.error && !got.loading && <p className="bad full">{got.error}</p>}</div>;
   return (
     <div className="key">
-      <button className="button" data-testid="plan-signin" disabled={account.pending} onClick={() => core.signInChatgpt()}>{account.pending ? 'Waiting for you in the other tab…' : account.email ? `Sign in again as ${account.email}` : 'Sign in with ChatGPT'}</button>
+      <button className="button" data-testid="plan-signin" onClick={() => core.signInChatgpt()}>{account.pending ? 'Waiting for you in the other tab. Open it again' : account.email ? `Sign in again as ${account.email}` : 'Sign in with ChatGPT'}</button>
       {account.email && !account.pending && <button className="button" data-testid="plan-other" onClick={() => core.signInChatgpt(true)}>Use another account</button>}
       {account.problem && !account.pending && <p className="bad full" data-testid="plan-problem">{account.problem}</p>}
     </div>

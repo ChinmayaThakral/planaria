@@ -53,6 +53,10 @@ Fixed:
 - Files with the line ends of Windows keep them when a model writes them anew or edits a few lines.
 - A file pattern with many stars could stop the local server.
 - After a power cut, a damaged file could hide a whole conversation. It is put together again from its messages.
+- A sign-in with ChatGPT whose tab was closed could not be started again for ten minutes.
+- When a service is closed for hours, such as a free model after its daily limit, the next model goes on at once.
+- A key whose spending limit is used up no longer counts as a wrong key: the next model on your list goes on. Credit that
+  OpenRouter holds back for requests that still run is waited for, which matters for teams.
 - A copy on disk that had lost messages could take the place of a whole conversation. What it lacks is filled in from the
   browser now, and a copy only counts when every message is in it.
 - One message that could not be drawn ended the whole page. Now only that one is shown as plain text.

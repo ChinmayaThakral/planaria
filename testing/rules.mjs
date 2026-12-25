@@ -10,7 +10,7 @@ import { handover } from '../lib/agents.js';
 import { conversation, fit, lookBack, measure } from '../lib/context.js';
 import { fromFolder, globMatcher, inGitDir, isElsewhere, isSecretPath } from '../lib/glob.js';
 import { goalSaid, goalSteps } from '../lib/goal.js';
-import { FORMS, patience, toldCalls } from '../lib/models.js';
+import { FORMS, patience, toError, toldCalls } from '../lib/models.js';
 import { toResponses } from '../lib/responses.js';
 import { pictureNote } from '../lib/text.js';
 import { copies } from '../lib/server/copies.js';
@@ -23,6 +23,7 @@ import { INSTALL_HINT, cleanPath, closeMatch, commandRisks, inStyleOf } from '..
 const wrong = [];
 let done = 0;
 const same = (what, got, want) => { done++; if (JSON.stringify(got) !== JSON.stringify(want)) wrong.push(`${what}: expected ${JSON.stringify(want)}, got ${JSON.stringify(got)}`); };
+const hasNoKey = (what, text) => same(what, /did not accept/.test(text), false);
 const tried = (job) => { try { return job(); } catch (e) { return `refused: ${e.message}`; } };
 
 // ---------- where a path leads ----------
@@ -389,6 +390,21 @@ for (const [text, want] of [
   ['[Called read_file with {"path": "a"}]\n[Called list_files with {}]', { text: '', calls: [{ name: 'read_file', args: '{"path": "a"}' }, { name: 'list_files', args: '{}' }] }],
   ['I [Called read_file with {"path": "a"}] before.', null], ['[Called send_mail with {}]', null], ['[Called read_file with {"path": ]', null], ['[Called read_file with {"path": "a"', null],
 ]) same(`a call in words: ${text}`, toldCalls(text, TWO_TOOLS), want || { text, calls: [] });
+
+// ---------- what a service means when it says no ----------
+
+const limited = (source, more) => ({ error: { message: 'x', metadata: { limit_source: `openrouter_${source}`, ...more } } });
+for (const [what, status, body, want, wait] of [
+  ['the key met its own limit', 403, limited('key_limit'), 'credit'], ['a budget of the workspace', 403, limited('workspace_budget'), 'credit'], ['a budget of the company', 403, limited('guardrail_budget'), 'credit'],
+  ['credit held back for requests that still run', 402, limited('in_flight_budget'), 'rate, passes'], ['the same, with a time', 402, limited('in_flight_budget'), 'rate, passes', 5], ['one request too dear', 402, limited('credits', { reason: 'weight_exceeds_budget' }), 'credit'],
+  ['no money, OpenRouter', 402, { error: { message: 'Insufficient credits' } }, 'credit'], ['no money, OpenAI', 429, { error: { message: 'You exceeded your current quota, please check your plan and billing details.', code: 'insufficient_quota' } }, 'credit'],
+  ['no money, Anthropic', 400, { error: { type: 'invalid_request_error', message: 'Your credit balance is too low to access the Anthropic API.' } }, 'credit'], ['a limit per minute that says quota', 429, { error: { message: 'You exceeded your current quota. Please retry in 22.4s.', status: 'RESOURCE_EXHAUSTED' } }, 'rate'],
+  ['too many requests', 429, { error: { message: 'Rate limit exceeded' } }, 'rate'], ['a wrong key', 401, { error: { message: 'User not found.' } }, 'key'], ['a wrong key, said with 403', 403, { error: { message: 'Forbidden' } }, 'key'],
+  ['words that were flagged', 403, { error: { message: 'Your input was flagged', metadata: { reasons: ['x'], flagged_input: 'y' } } }, 'other'], ['a request that was blocked', 403, { error: { message: 'Request blocked: prompt injection patterns detected', metadata: { patterns: ['z'] } } }, 'other'],
+  ['a wrong request', 400, { error: { message: 'temperature must be a number' } }, 'refused'],
+]) { const e = toError(status, JSON.stringify(body), { name: 'X', key: '' }, wait); same(what, `${e.kind}${e.passes ? ', passes' : ''}`, want); }
+same('a limit that lasts for hours', toError(429, '', { name: 'X', key: '' }, 7200).message, 'X is limiting requests right now, for about 2 hours.');
+hasNoKey('a used-up limit is not called a wrong key', toError(403, JSON.stringify(limited('key_limit')), { name: 'X', key: '' }).message);
 
 // ---------- how long a silent model is given ----------
 

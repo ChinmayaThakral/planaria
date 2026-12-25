@@ -304,6 +304,7 @@ class Handler(BaseHTTPRequestHandler):
         if re.match(r'^http://(localhost|127\.0\.0\.1)(:\d+)?$', origin):
             self.send_header('Access-Control-Allow-Origin', origin)
             self.send_header('Access-Control-Allow-Headers', 'authorization, content-type')
+            self.send_header('Access-Control-Expose-Headers', 'Retry-After, X-RateLimit-Reset')
             self.send_header('Vary', 'Origin')
         for k, v in extra:
             self.send_header(k, v)
@@ -566,6 +567,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.stream(body, {'text': f'ANSWER-{body["model"].split("/")[-1].upper()}: the first way.'}, native)
         if 'now it is your turn' in said:
             return self.stream(body, {'text': 'Compared: ' + ' '.join(re.findall(r'ANSWER-[A-Z]+', said))}, native)
+        short = STATE.get('short', {}).get(body['model'])  # what OpenRouter says when money is short, one after the other
+        if short:
+            source = short.pop(0)
+            if source == 'daily':
+                return self.give({'error': {'code': 429, 'message': 'Rate limit exceeded: free-models-per-day'}}, 429, extra=[('X-RateLimit-Reset', str(int((time.time() + 7200) * 1000)))])
+            if source == 'in_flight_budget':
+                return self.give({'error': {'code': 402, 'message': 'This request would exceed your available credits given your current in-flight requests.', 'metadata': {'reason': 'in_flight_budget_exhausted', 'limit_source': f'openrouter_{source}'}}}, 402, extra=[('Retry-After', '1')])
+            return self.give({'error': {'code': 403, 'message': 'Key limit exceeded (total limit). $5.00 of $5.00 used.', 'metadata': {'limit_source': f'openrouter_{source}', 'scope': source, 'limit_usd': 5, 'spend_usd': 5, 'resets_at': None}}}, 403)
         broke = STATE.setdefault('broke', {})  # which model has nothing left, and for how many requests
         if broke.get(body['model'], 0) > 0:
             broke[body['model']] -= 1
