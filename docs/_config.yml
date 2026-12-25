@@ -1,8 +1,7 @@
-# For GitHub Pages: Settings, Pages, "Deploy from a branch", main, /docs. The page is index.html, and the documents in
-# this folder become pages next to it.
+# .github/workflows/pages.yml makes the project page from this folder (Settings, Pages, "GitHub Actions"). The page is
+# index.html, and the documents become pages next to it, in the frame of _layouts/default.html.
 title: Planaria
 description: Switch AI models in the middle of a project without losing context.
 url: https://chinmayathakral.github.io
 baseurl: /planaria
-theme: jekyll-theme-primer
 plugins: [jekyll-seo-tag, jekyll-sitemap, jekyll-relative-links, jekyll-optional-front-matter, jekyll-titles-from-headings]

@@ -1,0 +1,67 @@
+# The project page: docs/ as Jekyll makes it, and the light version next to it under app/, built from the newest release.
+# So the page always is as new as the apps. For a pull request it is only built, from the code of that request.
+name: Pages
+on:
+  push:
+    branches: [main]
+    paths: ['docs/**', '.github/workflows/pages.yml']
+  pull_request:
+    paths: ['docs/**', 'scripts/web.mjs', '.github/workflows/pages.yml']
+  workflow_run: # a release came out
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: pages-${{ github.ref }}
+jobs:
+  build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the newest release is taken from it
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Take the code the light version is made from
+        run: git worktree add --detach "$RUNNER_TEMP/app" "${FROM:-$(gh release view --json tagName --jq .tagName)}"
+        env:
+          FROM: ${{ github.event_name == 'pull_request' && 'HEAD' || '' }}
+          GH_TOKEN: ${{ github.token }}
+      - name: Build it, and try exactly these files
+        working-directory: ${{ runner.temp }}/app
+        run: |
+          npm ci --ignore-scripts
+          npm run web
+          npm install --no-save --ignore-scripts playwright
+          npx playwright install --with-deps chromium
+          node testing/web.mjs
+      - uses: actions/jekyll-build-pages@44a6e6beabd48582f863aeeb6cb2151cc1716697 # v1.0.13
+        with:
+          source: ./docs
+          destination: ./_site
+      - name: Put the light version next to the documents
+        run: sudo cp -R "$RUNNER_TEMP/app/web" _site/app
+      - name: Nothing in it comes from another address
+        run: |
+          ! grep -rEn --include='*.html' '<(script|link|img|iframe|source)[^>]*(src|srcset)="(https?:)?//|<link[^>]*rel="(stylesheet|preload|icon|modulepreload)"[^>]*href="(https?:)?//' _site
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.done.outputs.page_url }}
+    steps:
+      - id: done
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
