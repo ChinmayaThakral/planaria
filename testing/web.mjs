@@ -52,6 +52,9 @@ async function device({ ready = true, ...options } = {}) {
     if (window !== window.top) return;
     const real = window.fetch;
     window.fetch = (input, init) => real(String(input?.url || input).replace('https://openrouter.ai/api/v1', `${mock}/v1`), init);
+    window.stores = []; // the connections to the store, which a browser may cut
+    const { open } = IDBFactory.prototype;
+    IDBFactory.prototype.open = function connect(...a) { const r = open.apply(this, a); r.addEventListener('success', () => window.stores.push(r.result)); return r; };
     window.shared = []; // stands in for the menu that a phone opens to share something
     if (finger) Object.assign(navigator, { canShare: ({ files }) => /\.txt$/.test(files[0].name), share: async ({ files }) => { window.shared.push([files[0].name, await files[0].text()]); } });
     if (!given || localStorage.getItem('planaria:providers')) return;
@@ -319,6 +322,43 @@ await test('what began in a browser and moved into a folder at the computer is a
   const note = await c.at('away').innerText();
   const again = (await unpack(file(await c.save()))).head;
   return (note.includes(FOLDER) && again.folder === FOLDER && again.files['notes.txt'] === 'first line\nsecond line\n' && (await c.titles()).length === 1) || { note, folder: again.folder, files: again.files };
+});
+
+// Phones do this to pages in the background. How it looks from the page depends on when it happens.
+for (const [when, cut] of [
+  ['while nothing is going on', () => { for (const db of window.stores.splice(0)) db.close(); }],
+  ['in the middle of saving', () => { const { transaction } = IDBDatabase.prototype; const dead = new Set(window.stores.splice(0)); IDBDatabase.prototype.transaction = function start(...a) { const tx = transaction.apply(this, a); if (dead.has(this)) Promise.resolve().then(() => tx.abort()); return tx; }; }],
+]) await test(`when the browser cuts the connection to its store ${when}, everything is saved over a new one`, async () => {
+  const c = await device();
+  who = c;
+  await c.ask('remember MANGO');
+  await sleep(700);
+  await c.page.evaluate(cut);
+  await c.ask('remember PAPAYA');
+  const kept = await c.until(() => c.page.evaluate(() => new Promise((done) => { // read past the app
+    const r = indexedDB.open('planaria', 1);
+    r.onsuccess = () => { const all = r.result.transaction('items').objectStore('items').getAll(); all.onsuccess = () => { const text = JSON.stringify(all.result); r.result.close(); done(text.includes('PAPAYA') && text); }; };
+  })), 'the new words in the store');
+  const said = await c.toasts();
+  return (kept.includes('MANGO') && !said.includes('saved')) || { said, kept };
+});
+await test('when a browser lets no website store anything, the page says what to do', async () => {
+  const c = await device();
+  who = null;
+  await c.page.addInitScript(() => { for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(window, k, { get: () => { throw new DOMException('Access is denied for this document.', 'SecurityError'); } }); });
+  const before = problems.length;
+  await c.page.reload();
+  const text = await c.page.locator('.broken').innerText();
+  problems.length = before; // the browser reports it, as it should
+  return /Allow cookies and site data for this page/.test(text) || text;
+});
+await test('when it cannot open what it keeps, it says so instead of looking empty', async () => {
+  const c = await device();
+  who = c;
+  await c.ask('remember MANGO');
+  await c.page.addInitScript(() => { IDBFactory.prototype.open = () => { throw new DOMException('Connection to Indexed Database server lost.', 'UnknownError'); }; });
+  await c.page.reload();
+  return c.until(async () => (await c.toasts()).includes('could not open what it keeps. Reload to try again.'), 'a word about it');
 });
 
 await browser.close();

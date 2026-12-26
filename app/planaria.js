@@ -42,7 +42,7 @@ export default function Planaria() {
   if (failed) throw failed.error; // app/error.js says so, instead of an empty page
   if (framed) return <p className="opening"><a href={window.location.pathname} target="_blank" rel="noreferrer">Open Planaria in a tab of its own</a></p>;
   const { state } = core;
-  if (!state.loaded) return null;
+  if (!state.loaded) return <p className="opening late" role="status">Opening…</p>;
   const s = core.current();
   const { ui } = state;
   return (

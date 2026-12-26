@@ -181,7 +181,8 @@ h1, h2, h3, h4 { font-weight: 600; line-height: 1.3; }
 @keyframes part-right { 50% { translate: 2.5px 0; } }
 .note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 9px 13px; border-radius: 9px; border: 1px solid var(--line); font-size: 14px; }
 .goes-on { display: flex; align-items: baseline; gap: 8px; margin: 14px 0 4px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 13.5px; line-height: 1.45; color: var(--soft); } .goes-on b { color: var(--ink); font-weight: 600; } .goes-on svg { flex: none; transform: translateY(2px); }
-.opening { margin: auto; color: var(--soft); }
+.opening { margin: auto; color: var(--soft); } .opening.late { position: fixed; inset: 0; width: fit-content; height: fit-content; animation: late 0s 1.5s both; } /* only when it takes long */
+@keyframes late { from { visibility: hidden; } }
 .memory { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 12px; font-size: 14px; } .memory select { width: auto; }
 .faint .machine-name { color: var(--soft); } .pulling { display: flex !important; align-items: center; gap: 8px; margin-top: 4px; } .pulling progress { flex: 1; max-width: 260px; height: 6px; accent-color: var(--clay); }
 .note.quiet { border: 0; padding: 0; font-size: 13px; }

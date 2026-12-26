@@ -19,6 +19,8 @@ sessions along.
   the folder can no longer be changed under it.
 - **OpenRouter with one click**, in the app too. You agree on their page, and there is nothing to copy. The page suggests
   a limit of 10 dollars for the key, which you can change there.
+- A browser may cut the connection to its store, as phones do with pages in the background. Planaria opens a new one then,
+  and saves what was being saved. Where a browser keeps nothing at all, the page says so and what to do.
 - The guides on the project page have a look of their own, also in the dark, and load nothing from other addresses.
 
 ## 0.2.0, 2026-12-26
