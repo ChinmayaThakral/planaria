@@ -4,6 +4,11 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 1.0, the way sessions are stored may still change; if it does, the release says so and brings old
 sessions along.
 
+## 0.3.2, 2026-12-27
+
+- **OpenRouter's list without its bulk entries.** A fifth of the models there end in "(batch)", at half the price. They are
+  for jobs that may take a day and cannot answer in a conversation, so the list of models leaves them out.
+
 ## 0.3.1, 2026-12-26
 
 - **Your first words stay.** What you typed before the very first message was gone after a reload. In the light version
