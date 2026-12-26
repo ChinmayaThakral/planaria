@@ -634,7 +634,9 @@
     await ask('agent sneaks'); has(text('transcript'), 'did not ask before it changed sneaked.txt. Its own settings allow that.', 'you hear of it'); const notes = all('note-quiet').length; await mode('accept'); await ask('agent sneaks'); same(all('note-quiet').length, notes, 'nothing to say when edits go through anyway'); await mode('ask');
   });
   test('an agent that will not ask first is not used', async () => {
-    const res = await local({ op: 'agent', what: 'open', key: 'stubborn01', agent: 'custom', command: `${folder().agent} --stubborn`, root: folder().root }); same(res.status, 400, 'refused'); has((await res.json()).error, 'works in its mode "yolo" and did not leave it', 'why');
+    const open = (key, flags) => local({ op: 'agent', what: 'open', key, agent: 'custom', command: `${folder().agent} ${flags}`, root: folder().root });
+    for (const flags of ['--stubborn', '--mode-option --stubborn']) { const res = await open(`stubborn${flags.length}`, flags); same(res.status, 400, `refused: ${flags}`); has((await res.json()).error, 'works in its mode "yolo" and did not leave it', 'why'); }
+    same((await open('obliging01', '--mode-option')).status, 200, 'one that changes its mode when asked is used, also when the mode is one of its options');
   });
   test('plan only holds for agents too, and their plan goes to your model', async () => {
     await mode('plan'); await ask('agent edit'); same(lastTool().dataset.status, 'denied', 'refused by itself'); same((await heard()).mode, 'plan', 'it was told to plan'); await mode('ask'); await on('mock/coder', 'openrouter'); await tab('context'); await click('planner-pick'); await type('model-search', 'pretend deep'); await until(() => all('model-option').length === 1, 'the agent'); await click('model-option'); await mode('accept'); await ask('agent plan', 30000); const e = await lastRequest(); has(JSON.stringify(e.body.messages), 'Write plan.txt', 'your model got the plan'); same(await onDisk('notes.txt') !== null, true, 'and carried it out'); await mode('ask'); await click('planner-off');

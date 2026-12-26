@@ -17,6 +17,7 @@ const log = (entry) => fetch(LOG, { method: 'POST', headers: { 'Content-Type': '
 const settings = (s) => [
   { id: 'model', name: 'Model', category: 'model', type: 'select', currentValue: s.model, options: [{ value: 'swift', name: 'Swift' }, { value: 'deep', name: 'Deep' }] },
   { id: 'effort', name: 'Effort', category: 'thought_level', type: 'select', currentValue: s.effort, options: [{ value: 'low', name: 'Low' }, { value: 'high', name: 'High' }] },
+  ...(process.argv.includes('--mode-option') ? [{ id: 'mode', name: 'Mode', category: 'mode', type: 'select', currentValue: s.mode, options: [{ value: 'yolo', name: 'Everything' }, { value: 'default', name: 'Ask' }, { value: 'plan', name: 'Plan' }] }] : []),
 ];
 
 console.log('Welcome to the pretend agent'); // some programs greet first, which is not part of the protocol
@@ -145,7 +146,7 @@ const answers = {
     words('agent_message_chunk', 'Next comes the test.');
     return {};
   },
-  'session/set_config_option': ({ sessionId, configId, value }) => { const s = sessions.get(sessionId); s[configId] = value; return { configOptions: settings(s) }; },
+  'session/set_config_option': ({ sessionId, configId, value }) => { if (configId === 'mode' && process.argv.includes('--stubborn')) throw new Error('Not allowed'); const s = sessions.get(sessionId); s[configId] = value; return { configOptions: settings(s) }; },
   'session/set_mode': ({ sessionId, modeId }) => { if (process.argv.includes('--stubborn')) throw new Error('Not allowed'); sessions.get(sessionId).mode = modeId; return {}; },
   'session/prompt': async ({ sessionId, prompt }) => { const s = sessions.get(sessionId); s.cancelled = false; return { stopReason: await work(s, prompt) }; },
 };

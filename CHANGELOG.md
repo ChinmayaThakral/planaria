@@ -6,6 +6,8 @@ sessions along.
 
 ## 0.3.2, 2026-12-27
 
+- **Claude Code works when it starts in its "auto" mode**, which is how it starts unless you set another one. Planaria
+  switched it to the mode that asks, then read the old setting and refused to work with it.
 - **OpenRouter's list without its bulk entries.** A fifth of the models there end in "(batch)", at half the price. They are
   for jobs that may take a day and cannot answer in a conversation, so the list of models leaves them out.
 
