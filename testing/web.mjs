@@ -284,10 +284,11 @@ await test('when both went on, both stay', async () => {
   await a.ask('hello from a');
   await b.ask('hello from b');
   await a.open(await b.save());
-  const both = await a.until(async () => { const t = await a.titles(); return t.length === 2 && t; }, 'both');
+  await a.until(async () => (await a.toasts()).includes('goes on from where it stood in the file'), 'the end of it'); // the list has both of them a little before that
+  const both = await a.titles();
   const words = [];
   for (const i of [0, 1]) { await a.at('session-row').nth(i).locator('button').first().click(); await a.until(async () => (await a.said()).includes('hello from'), 'the words'); words.push(await a.said()); }
-  return (words.some((w) => w.includes('hello from a') && !w.includes('hello from b')) && words.some((w) => w.includes('hello from b') && !w.includes('hello from a')) && words.every((w) => w.includes('APRICOT'))) || { both, words };
+  return (both.length === 2 && words.some((w) => w.includes('hello from a') && !w.includes('hello from b')) && words.some((w) => w.includes('hello from b') && !w.includes('hello from a')) && words.every((w) => w.includes('APRICOT'))) || { both, words };
 });
 await test('something else is refused with a reason', async () => { await a.open('# Notes', 'notes.md'); return a.until(async () => (await a.toasts()).includes('notes.md is not a conversation from Planaria.'), 'the reason'); });
 
