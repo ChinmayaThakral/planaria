@@ -161,7 +161,7 @@ h1, h2, h3, h4 { font-weight: 600; line-height: 1.3; }
 .shots img { height: 84px; max-width: 200px; object-fit: cover; border-radius: 9px; border: 1px solid var(--line); display: block; }
 .auto { font-size: 13px; color: var(--soft); }
 .auto summary, .thinking summary { cursor: pointer; list-style-position: inside; }
-.auto p { padding: 6px 0 0 16px; }
+.auto p { padding: 6px 0 0 16px; overflow-wrap: anywhere; }
 .assistant { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .assistant:not(:has(> *)) { display: none; }
 .thinking { font-size: 13.5px; color: var(--soft); }

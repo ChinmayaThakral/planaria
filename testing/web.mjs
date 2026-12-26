@@ -274,6 +274,22 @@ await test('from a phone it goes where you share it to, and the computer gets al
   const { head, items } = await unpack(file(text));
   return (name === 'the-shop.planaria.txt' && head.id === 'shopshop0001' && head.folder === FOLDER && head.seen.home === 3 && Object.keys(head.seen).length === 2 && JSON.stringify(items.slice(0, 4).map((it) => [it.id, it.text, it.output])) === JSON.stringify(talk.map((it) => [it.id, it.text, it.output])) && items.some((it) => it.text === 'remember MANGO')) || { name, head, items: items.length };
 });
+await test('what began in a browser and moved into a folder at the computer is away here, and loses no private file', async () => {
+  const c = await device();
+  who = c;
+  await c.at('composer-input').fill('write file');
+  await c.at('send').click();
+  await c.at('allow-once').click();
+  await c.idle();
+  const { head, items } = await unpack(file(await c.save()));
+  const more = [{ id: 'desk1', at: 9, type: 'user', text: 'Now in my folder' }, { id: 'desk2', at: 10, type: 'assistant', text: 'It is in the FOLDER now.', by }];
+  await c.open(pack({ ...head, folder: FOLDER, seen: { ...head.seen, home: 1 }, order: [...head.order, 'desk1', 'desk2'] }, [...items, ...more], '0.0.0').join(''));
+  await c.until(async () => (await c.said()).includes('It is in the FOLDER now.'), 'what was said there');
+  await c.tab('files');
+  const note = await c.at('away').innerText();
+  const again = (await unpack(file(await c.save()))).head;
+  return (note.includes(FOLDER) && again.folder === FOLDER && again.files['notes.txt'] === 'first line\nsecond line\n' && (await c.titles()).length === 1) || { note, folder: again.folder, files: again.files };
+});
 
 await browser.close();
 host.close();

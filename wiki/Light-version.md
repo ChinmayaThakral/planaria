@@ -22,6 +22,8 @@ Go on there. Every model knows all that was said and done. Your project itself s
 
 **Back again** works the same way: save it there, open it here. Only what is new is added. If you went on in both places, both stay, and the second one gets a (2) behind its name.
 
+**Began in the browser?** Open the file in the app on your computer, then choose a folder with the button under the message box. The app offers to copy the files there, and leaves alone what the folder has already.
+
 None of your keys are in the file. Everything else in it can be read by whoever has it.
 
 ## Put it on your phone

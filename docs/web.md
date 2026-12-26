@@ -35,6 +35,7 @@ This works in every direction: from the app to a phone and back, or between two 
 - **Every word comes along**: messages, steps, results, and the files of a private workspace. The next model goes on as if nothing had happened.
 - **No keys are in it.** The ones you typed into Planaria are covered wherever they appeared. Everything else can be read by whoever has the file.
 - **A project in a folder stays on your computer.** In the light version the models know everything that was said, read and changed, and that nobody can reach the folder at the moment. So you can ask, plan and decide there, and the work in the folder goes on at your computer.
+- **From the browser into a folder of yours:** open the file in the app, then choose a folder with the button under the message box. The app offers to copy the files there. The models are told where the work goes on, and files that are in the folder already stay as they are.
 - **On the way back** the first place gets what is new, and nothing twice. If it went on in both places, both stay, and the second one gets a (2) behind its name.
 - **A file from somebody else** brings no permissions along. It opens in **Ask before changes**, and it gets into a folder of yours only when you say so.
 

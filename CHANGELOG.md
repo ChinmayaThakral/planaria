@@ -13,6 +13,10 @@ sessions along.
 - **Take a conversation along.** Save it as a file, open that on another device and go on there. Every word, step and
   result is in it, and none of your keys. On the way back only what is new is added. If it went on in both places, both
   stay.
+- **From the private workspace into a folder.** When you open a folder, the files that models wrote before can come along.
+  Nothing that is there already is written over.
+- When the work goes on in another folder, the models are told where, and which files came along. And while a model works,
+  the folder can no longer be changed under it.
 - **OpenRouter with one click**, in the app too. You agree on their page, and there is nothing to copy. The page suggests
   a limit of 10 dollars for the key, which you can change there.
 - The guides on the project page have a look of their own, also in the dark, and load nothing from other addresses.

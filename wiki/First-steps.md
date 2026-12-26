@@ -10,7 +10,7 @@ Nothing there? Open **Settings** with `Cmd+,` on a Mac or `Ctrl+,` elsewhere. [C
 
 Click the folder button under the message box, then **Open a folder**. In the terminal, `planaria .` does it for the folder you are in.
 
-You can also start without a folder. The files a model writes then stay inside the app, and you can download them. There is no terminal in there, so this is for trying things out.
+You can also start without a folder. The files a model writes then stay inside the app, and you can download them, or let the app copy them when you open a folder later. There is no terminal in there, so this is for trying things out.
 
 If your project has a `CLAUDE.md` or an `AGENTS.md`, every model gets it.
 

@@ -626,12 +626,22 @@ for (const [, id, name] of /MODES = \[([\s\S]*?)\n\];/.exec(core)[1].matchAll(/i
   same('a file from anybody: only sound facts', { id, title, seen, model, planner, team, plan, goal, in: usage.in, out: usage.out, models: Object.keys(usage.models), order }, { id: 'fruit0000001', title: 'Fruit', seen: { 'aaaa-1': 3 }, model: { provider: 'here', id: 'm' }, planner: null, team: [{ provider: 'here', id: 'n' }], plan: [{ title: 'One', status: 'done' }], goal: { text: 'All of it', at: 4 }, in: 5, out: 0, models: ['k'], order: ['a1', 'a2', 'a3', 'a4'] });
   same('a file from anybody: going back only concerns its own files', made.items[2].undo.map((u) => u.in), ['']);
   const inFolder = asNew({ head: { ...head, folder: '/work/app', id: '../../x' }, items }, base, known);
-  same('a file from anybody: nothing for a folder', [inFolder.items[2].undo, inFolder.head.originals, inFolder.head.files, inFolder.head.id], [undefined, {}, {}, 'base00000001']);
+  same('a file from anybody: nothing for a folder', [inFolder.items[2].undo, inFolder.head.originals, inFolder.head.id], [undefined, {}, 'base00000001']);
+  same('a file from a folder: its private files come along', inFolder.head.files, { 'x.txt': 'x' });
+  same('a file from anybody: going back leaves folders alone', asNew({ head, items: [{ ...items[2], undo: [{ path: 'x.txt', in: '/work/app' }] }] }, base, known).items[0].undo, undefined);
   same('a file from anybody: nothing but nonsense in it', Object.keys(asNew({ head: { sources: 3, usage: null, team: {}, plan: 'x', files: [], seen: [], goal: 'x', model: 'x' }, items: [] }, base, known).head).length > 10, true);
 
   const mine = { ...base, id: 'fruit0000001', folder: '/work/app', mode: 'accept', allow: { read: true }, agents: { claude: { id: 'z' } }, files: {}, originals: { 'x.txt': 'old' } };
   const more = asMore(mine, items.slice(0, 3), asNew({ head, items: [...items.slice(0, 2), { ...items[2], undo: [{ path: 'evil' }] }, items[3], { id: 'a5', type: 'tool', undo: [{ path: 'evil' }] }] }, base, known));
   same('a file goes on: what belongs to this place stays', pickOf(more.head, ['folder', 'mode', 'allow', 'agents', 'originals', 'title', 'seen']), { folder: '/work/app', mode: 'accept', allow: { read: true }, agents: { claude: { id: 'z' } }, originals: { 'x.txt': 'old' }, title: 'Fruit', seen: { 'aaaa-1': 3 } });
+  // It began here in a private workspace, went on in a folder at the computer, and comes back.
+  const began = { ...base, id: 'fruit0000001', folder: null, mode: 'bypass', allow: { run_command: ['ls'] }, preview: { kind: 'file', path: 'x.txt' }, files: { 'x.txt': 'old', 'y.txt': 'y' }, originals: { 'x.txt': null } };
+  const moved = asMore(began, items.slice(0, 3), asNew({ head: { ...head, folder: '/work/app', files: { 'x.txt': 'new', 'y.txt': 'y' } }, items }, base, known));
+  same('a file goes on in a folder: private files are not lost', moved.head.files, { 'x.txt': 'new', 'y.txt': 'y' });
+  same('a file goes on in a folder: what was allowed before was not for that', pickOf(moved.head, ['folder', 'mode', 'allow', 'preview', 'originals']), { folder: '/work/app', mode: 'ask', allow: {}, preview: null, originals: {} });
+  const stays = asMore(began, items.slice(0, 3), asNew({ head: { ...head, folder: null, files: { 'x.txt': 'new', 'y.txt': 'y' } }, items }, base, known));
+  same('a file goes on in the private workspace: what was allowed stays', pickOf(stays.head, ['folder', 'mode', 'allow', 'files', 'originals']), { folder: null, mode: 'bypass', allow: { run_command: ['ls'] }, files: { 'x.txt': 'new', 'y.txt': 'y' }, originals: { 'x.txt': null } });
+  same('a file goes on: private files next to a folder come back too', asMore(mine, items.slice(0, 3), asNew({ head, items }, base, known)).head.files, { 'x.txt': 'x' });
   same('a file goes on: how to undo a change is known here, not in the file', more.items.map((it) => it.undo?.[0].path), [undefined, undefined, 'x.txt', undefined, undefined]);
   same('a file goes on: only when it has every word', [holdsAll(items, items.slice(0, 2)), holdsAll(items.slice(1), items.slice(0, 2)), holdsAll([{ ...items[0], text: 'other' }, items[1]], items.slice(0, 2))], [true, false, false]);
 }

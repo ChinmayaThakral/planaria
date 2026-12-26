@@ -39,6 +39,10 @@ export default function Dialogs() {
       </Dialog>
     );
   }
+  if (d.type === 'bring' && s?.folder) {
+    const names = Object.keys(s.files);
+    return <Confirm title={names.length === 1 ? 'Bring the file along?' : 'Bring the files along?'} text={`${names.slice(0, 6).join(', ')}${names.length > 6 ? ` and ${names.length - 6} more` : ''} ${names.length === 1 ? 'is' : 'are'} in the private workspace of this conversation. Copy ${names.length === 1 ? 'it' : 'them'} into ${s.folder}? Files that are there already stay as they are.`} yes="Copy" no="Leave there" onYes={() => core.bringFiles(s)} />;
+  }
   if (d.type === 'confirm-folder') return <Confirm title="Open this folder?" text={d.path} yes="Open" mono onYes={() => core.openInNew(d.path)} />;
   if (d.type === 'confirm-reset') return <Confirm title="Reset everything?" text={`All sessions, private files, settings, machines and keys in this ${core.HERE} are deleted. This cannot be undone.`} yes="Delete everything" danger onYes={() => core.resetEverything()} />;
   return null;
@@ -67,8 +71,8 @@ export function Dialog({ title, children, wide }) {
   );
 }
 
-function Confirm({ title, text, yes, onYes, danger, mono }) {
-  return <Dialog title={title}><p className={mono ? 'mono' : undefined}>{text}</p><div className="buttons end"><button className="button" onClick={core.closeDialog} data-testid="confirm-no">Cancel</button><button className={danger ? 'button danger' : 'button primary'} data-testid="confirm-yes" onClick={() => { core.closeDialog(); onYes(); }}>{yes}</button></div></Dialog>;
+function Confirm({ title, text, yes, no = 'Cancel', onYes, danger, mono }) {
+  return <Dialog title={title}><p className={mono ? 'mono' : undefined}>{text}</p><div className="buttons end"><button className="button" onClick={core.closeDialog} data-testid="confirm-no">{no}</button><button className={danger ? 'button danger' : 'button primary'} data-testid="confirm-yes" onClick={() => { core.closeDialog(); onYes(); }}>{yes}</button></div></Dialog>;
 }
 
 const NOTES = {
@@ -244,7 +248,7 @@ function Folder({ s }) {
   };
   useEffect(() => { go(s.folder || core.state.settings.folders[0]?.replace(/\/[^/]+$/, '') || '', ''); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const target = typed.trim() || at?.path; // what is in the box counts, also when Go was not pressed
-  const open = async () => { try { await core.openFolder(s, target); core.closeDialog(); } catch (e) { setError(e.message); } };
+  const open = async () => { try { await core.openFolder(s, target); } catch (e) { setError(e.message); } }; // closes this, or asks what comes along
   const make = async (e) => { e.preventDefault(); try { const got = await core.local('mkdir', { path: at.path, name: making }); go(got.path, typed); } catch (err) { setError(err.message); } };
   return (
     <Dialog title="Open a project folder">
