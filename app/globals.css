@@ -396,6 +396,7 @@ button.code { display: inline; text-decoration: underline dotted; text-underline
   .pill-wrap { position: static; } .composer-wrap { position: relative; } .pills .pill-wrap .menu.above { position: fixed; left: 10px; right: 10px; bottom: 10px; width: auto; max-width: none; } .machine { flex-wrap: wrap; } .machine-name { flex: 1 1 75%; } .help div { grid-template-columns: 130px 1fr; }
 }
 @media (max-width: 480px) { .totals-menu :is(th, td):not(:first-child) { padding-left: 9px; } .totals-menu :is(th, td):nth-child(5) { display: none; } }
+@media (pointer: coarse) { input, select, textarea { font-size: 16px !important; } } /* a phone zooms in on fields with smaller letters, and stays there */
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 /* An attempt that was taken back. */

@@ -41,6 +41,8 @@ This works in every direction: from the app to a phone and back, or between two 
 
 ## On a phone
 
+Return makes a new line there, and the arrow sends.
+
 Put it on the home screen: on an iPhone with the share button and **Add to Home Screen**, on Android in the menu of the browser.
 
 That is more than an icon. Safari deletes what a website has stored when you have used the browser for seven days without visiting it. [Web apps on the home screen are exempt](https://webkit.org/tracking-prevention/). Save what matters to you as a file all the same, because a browser can lose what it holds.

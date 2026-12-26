@@ -259,6 +259,36 @@ await test('on a phone it fits, and says where the folder is', async () => {
   await phone.at('pane-close').click();
   return (wide[0] <= wide[1] && note.includes(FOLDER) && note.includes('on your computer')) || { wide, note };
 });
+await test('on a phone the keyboard only comes when you tap into a field, Return makes a new line, and nothing makes the page zoom', async () => {
+  const typing = () => phone.page.evaluate(() => /INPUT|TEXTAREA/.test(document.activeElement?.tagName));
+  const small = () => phone.page.evaluate(() => [...document.querySelectorAll('input:not([type=checkbox], [type=radio], [type=range]), select, textarea')].filter((x) => parseFloat(getComputedStyle(x).fontSize) < 16).map((x) => x.dataset.testid || x.className));
+  const box = phone.at('composer-input');
+  const seen = [];
+  const look = async (where) => { await sleep(150); if (await typing()) seen.push(`${where} opens the keyboard`); seen.push(...(await small()).map((x) => `${where}: ${x} is small`)); };
+  await phone.page.reload();
+  await box.waitFor();
+  await look('the start');
+  await phone.at('pill-model').click();
+  await phone.at('model-search').waitFor();
+  await look('the list of models');
+  await phone.page.keyboard.press('Escape');
+  await phone.at('show-sidebar').click();
+  await look('the sidebar');
+  await phone.at('open-settings').click();
+  await phone.at('dialog').waitFor();
+  await look('Settings');
+  await phone.at('dialog-close').click();
+  const row = async (what) => { if (!await phone.at('sidebar').count()) await phone.at('show-sidebar').click(); await what.click(); };
+  for (const which of ['a new session', 'the same new session']) { await row(phone.at('new-session')); await look(which); }
+  await row(phone.page.locator('.row-main', { hasText: 'The shop' }));
+  await look('another conversation');
+  await box.fill('one');
+  await box.press('Enter');
+  await box.pressSequentially('two');
+  const text = await box.inputValue();
+  await box.fill('');
+  return (!seen.length && text === 'one\ntwo') || { seen, text };
+});
 await test('a model there knows everything, and that it cannot touch the folder now', async () => {
   const answer = await phone.ask('write file');
   const all = (await requests()).slice(-2).map((r) => r.body);

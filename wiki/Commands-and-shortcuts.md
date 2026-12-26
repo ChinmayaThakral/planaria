@@ -21,8 +21,9 @@ On Windows and Linux, take Ctrl for Cmd.
 
 | Keys | What they do |
 |---|---|
-| Enter | Send |
+| Enter | Send. On a phone or a tablet it makes a new line, and the arrow sends |
 | Shift+Enter | New line |
+| Cmd+Enter | Send, on every device |
 | Esc | Closes a dialog, then a menu, then stops the work |
 | Cmd+Shift+M | Switch the model |
 | Cmd+Shift+K | Back to the model before, and forth again |

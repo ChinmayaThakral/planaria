@@ -92,7 +92,7 @@ export function ModelList({ chosen, onPick, many = null, agents = false }) {
   );
   return (
     <>
-      <label className="model-search"><Icon name="search" size={14} /><input autoFocus value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search models" data-testid="model-search" aria-label="Search models" /><button className="icon-button" title="Check all machines again" aria-label="Refresh" data-testid="model-refresh" onClick={() => core.loadAllModels(true)}><Icon name="refresh" size={14} /></button></label>
+      <label className="model-search"><Icon name="search" size={14} /><input autoFocus={!core.isTouch()} value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search models" data-testid="model-search" aria-label="Search models" /><button className="icon-button" title="Check all machines again" aria-label="Refresh" data-testid="model-refresh" onClick={() => core.loadAllModels(true)}><Icon name="refresh" size={14} /></button></label>
       <div className="model-list">
         {recent.length > 0 && <div className="model-group"><p className="model-head">Recent</p>{recent.map(({ m, info, p }) => row(p, { ...info, id: m.id }, 'r'))}</div>}
         {state.providers.filter((p) => !(many && !agents && p.kind === 'agent')).sort((a, b) => Boolean(a.builtin) - Boolean(b.builtin)).map((p) => {

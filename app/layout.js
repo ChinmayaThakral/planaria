@@ -11,6 +11,7 @@ export const metadata = {
 export const viewport = {
   width: 'device-width',
   initialScale: 1,
+  interactiveWidget: 'resizes-content', // the message box stays above the keyboard of a phone
   themeColor: [{ media: '(prefers-color-scheme: light)', color: '#F5F4ED' }, { media: '(prefers-color-scheme: dark)', color: '#1D1D1D' }],
 };
 

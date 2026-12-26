@@ -25,7 +25,7 @@ export default function Composer({ s }) {
   const text = s.draft || '';
   const setText = (v) => core.setDraft(s, v);
   useLayoutEffect(() => { const el = input.current; el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight, 280)}px`; }, [text, s.id]);
-  useEffect(() => { input.current?.focus({ preventScroll: true }); setFiles(null); }, [s.id]);
+  useEffect(() => { if (!core.isTouch()) input.current?.focus({ preventScroll: true }); setFiles(null); }, [s.id]);
 
   const slash = /^\/(\w*)$/.exec(text);
   const commands = slash ? core.COMMANDS.filter((c) => c.name.startsWith(slash[1].toLowerCase())) : [];
@@ -58,7 +58,7 @@ export default function Composer({ s }) {
       if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) { e.preventDefault(); choose(options[pick]); return; }
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (files) setFiles(null); else setText(''); return; }
     }
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); }
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey || !(e.shiftKey || core.isTouch()))) { e.preventDefault(); submit(); }
   };
   const attach = core.takeFiles;
   const paste = (e) => { const found = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/')); if (found.length) { e.preventDefault(); attach(found); } };
