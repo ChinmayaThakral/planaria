@@ -31,6 +31,8 @@ Not here? [Open an issue](https://github.com/ChinmayaThakral/planaria/issues/new
 | It does not reach your machine | Browsers have rules for pages from the internet, and the machine has to let the page in. [What to set up](https://github.com/ChinmayaThakral/planaria/blob/main/docs/web.md#your-own-machines) |
 | *The folder of this conversation is on your computer* | It came from there. Ask and plan here, and go on with the files at that computer |
 | Your conversations are gone | The browser has deleted what the page had stored. Safari does that after seven days of use without a visit. [How to prevent it](https://github.com/ChinmayaThakral/planaria/wiki/Light-version#put-it-on-your-phone) |
+| *This browser keeps nothing for this page* | Allow cookies and site data for the page in the settings of the browser, then reload it |
+| *This browser could not open what it keeps* | Reload the page. If that does not help, close the browser and open it again. Your conversations are not touched by this |
 | *... is not a conversation from Planaria* | Take the file from **Save as a file, to go on elsewhere**. The one from `/export` is only for reading |
 
 ## Claude Code, Codex and other agents
