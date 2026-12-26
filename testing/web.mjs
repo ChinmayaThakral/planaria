@@ -395,14 +395,33 @@ for (const [when, cut] of [
   const said = await c.toasts();
   return (kept.includes('MANGO') && !said.includes('saved')) || { said, kept };
 });
+// From now on the browser has no room for anything new. It says so at the end of a save, or at once.
+const full = async (w, atOnce = false) => {
+  await w.page.evaluate((now) => {
+    const [proto, name] = now ? [IDBObjectStore.prototype, 'put'] : [IDBTransaction.prototype, 'commit'];
+    const real = proto[name];
+    window.roomy = () => { proto[name] = real; };
+    const error = () => new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+    proto[name] = now ? () => { throw error(); } : function end() { Object.defineProperty(this, 'error', { get: error }); this.abort(); };
+  }, atOnce);
+};
+const roomy = (w) => w.page.evaluate(() => { window.roomy(); window.dispatchEvent(new Event('blur')); });
+const shut = (w) => w.page.goto(`${APP}icon.svg`);
+const has = (text, words) => ['MANGO', 'PAPAYA', 'LEMON', 'KIWI'].every((w) => text.includes(w) === words.includes(w)) && !text.includes('MISSING');
+const closedFirst = async (a, b) => {
+  await shut(a);
+  const [note] = await b.page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith('planaria:late:')).map(([, v]) => JSON.parse(v).items.map((it) => it.text).join(' ')));
+  if (!note?.includes('PAPAYA') || note.includes('MANGO')) throw new Error(`the note of the closed window has: ${note}`); // only what is new, or it is too large for the small store
+  await b.page.reload();
+  await b.at('app').waitFor();
+};
 // The browser has no room for what is new in the first window, and the second one goes on from the older version.
-for (const [when, then] of [
+for (const [when, then, atOnce] of [
   ['when there is room again', async (a) => {
     const save = () => a.page.evaluate(() => window.dispatchEvent(new Event('blur')));
     await save(); // still full, so the second version cannot be kept yet either
     await sleep(500);
-    await a.page.evaluate(() => window.roomy());
-    await save();
+    await roomy(a);
   }],
   ['when you write in the first window again', async (a) => {
     await a.page.evaluate(() => window.roomy());
@@ -412,17 +431,14 @@ for (const [when, then] of [
     await a.at('send').click();
     return ['MANGO', 'PAPAYA', 'LEMON'];
   }],
-  ['when the first window is closed', async (a, b) => { await a.page.goto(`${APP}icon.svg`); await b.page.reload(); await b.at('app').waitFor(); }],
+  ['when the first window is closed', closedFirst],
+  ['when the first window is closed, and its save broke at once', closedFirst, true],
 ]) await test(`words that could not be saved stay, also after another window went on: ${when}`, async () => {
   const a = await device();
   who = a;
   await a.ask('remember MANGO');
   await sleep(700);
-  await a.page.evaluate(() => {
-    const { commit } = IDBTransaction.prototype;
-    window.roomy = () => { IDBTransaction.prototype.commit = commit; };
-    IDBTransaction.prototype.commit = function full() { Object.defineProperty(this, 'error', { get: () => new DOMException('The quota has been exceeded.', 'QuotaExceededError') }); this.abort(); };
-  });
+  await full(a, atOnce);
   await a.ask('remember PAPAYA');
   await a.until(async () => (await a.toasts()).includes('has no room left'), 'a word about it');
   const b = await windowIn(a.context, a.sent);
@@ -430,9 +446,91 @@ for (const [when, then] of [
   await b.ask('remember KIWI');
   await sleep(700);
   const first = await then(a, b) || ['MANGO', 'PAPAYA'];
-  const has = (text, words) => ['MANGO', 'PAPAYA', 'LEMON', 'KIWI'].every((w) => text.includes(w) === words.includes(w)) && !text.includes('MISSING');
   let now = [];
   try { return await b.until(async () => { now = await b.kept(); return now.length === 2 && now.some((x) => has(x, first)) && now.some((x) => has(x, ['MANGO', 'KIWI'])); }, 'both versions'); } catch (e) { return { why: e.message, now }; }
+});
+for (const [when, then, atOnce] of [
+  ['goes on with it, and keeps the new name', async (a) => {
+    await roomy(a);
+    await a.until(async () => (await a.said()).includes('KIWI') && (await a.titles()).join() === 'Fruit', 'what the other window said');
+  }],
+  ['takes nothing away when it is closed', async (a, b) => { await shut(a); await b.page.reload(); await b.at('app').waitFor(); }, true],
+]) await test(`a window that could not save a new name, while another one went on, ${when}`, async () => {
+  const a = await device();
+  who = a;
+  await a.ask('remember MANGO');
+  await sleep(700);
+  await full(a, atOnce);
+  await a.menu('row-rename');
+  await a.at('rename-input').fill('Fruit');
+  await a.at('rename-input').press('Enter');
+  await a.until(async () => (await a.toasts()).includes('has no room left'), 'a word about it');
+  const b = await windowIn(a.context, a.sent);
+  await b.until(async () => (await b.said()).includes('MANGO'), 'the conversation in the second window');
+  await b.ask('remember KIWI');
+  await sleep(700);
+  await then(a, b);
+  await sleep(700);
+  const now = await b.kept();
+  return (now.length === 1 && has(now[0], ['MANGO', 'KIWI'])) || { now };
+});
+await test('a file that could not be saved takes nothing away from a window that went on with it', async () => {
+  const a = await device();
+  await a.ask('remember MANGO');
+  const saved = await a.save();
+  const c = await device();
+  who = c;
+  await full(c, true);
+  await c.open(saved);
+  await c.until(async () => (await c.said()).includes('MANGO') && (await c.toasts()).includes('has no room left'), 'what is in the file, and a word about it');
+  const d = await windowIn(c.context, c.sent);
+  await d.open(saved);
+  await d.until(async () => (await d.said()).includes('MANGO'), 'the same in the second window');
+  await d.ask('remember KIWI');
+  await sleep(700);
+  await roomy(c);
+  await sleep(700);
+  const now = await d.kept();
+  return now.some((x) => has(x, ['MANGO', 'KIWI'])) || { now };
+});
+await test('before a window goes on, it has the last words of one that was closed and could not save them', async () => {
+  const a = await device();
+  await a.ask('remember MANGO');
+  await sleep(700);
+  const b = await windowIn(a.context, a.sent);
+  who = b;
+  await b.until(async () => (await b.said()).includes('MANGO'), 'the conversation in the second window');
+  await full(a);
+  await a.ask('remember PAPAYA');
+  await a.until(async () => (await a.toasts()).includes('has no room left'), 'a word about it');
+  await b.idle();
+  await shut(a);
+  await b.at('composer-input').fill('remember KIWI');
+  await b.at('send').click();
+  await b.until(async () => (await b.said()).includes('PAPAYA') && await b.at('composer-input').inputValue() === 'remember KIWI', 'its last words, and your message in the box');
+  await b.at('send').click();
+  let now = [];
+  try { return await b.until(async () => { now = await b.kept(); return now.length === 1 && has(now[0], ['MANGO', 'PAPAYA', 'KIWI']); }, 'all of it in one'); } catch (e) { return { why: e.message, now }; }
+});
+await test('a save that was kept although the answer about it got lost makes no second version', async () => {
+  const c = await device();
+  who = c;
+  await c.ask('remember MANGO');
+  await sleep(700);
+  await c.page.evaluate(() => {
+    const { commit } = IDBTransaction.prototype;
+    IDBTransaction.prototype.commit = function lost() {
+      IDBTransaction.prototype.commit = commit;
+      window.lost = true;
+      this.addEventListener('complete', () => this.cut());
+      Object.defineProperties(this, { oncomplete: { set() {} }, onabort: { set(tell) { this.cut = tell; } }, error: { get: () => new DOMException('Connection to Indexed Database server lost.', 'UnknownError') } });
+      commit.call(this);
+    };
+  });
+  await c.ask('remember PAPAYA');
+  await sleep(700);
+  const [now, titles] = [await c.kept(), await c.titles()];
+  return (await c.page.evaluate(() => window.lost) && now.length === 1 && has(now[0], ['MANGO', 'PAPAYA']) && titles.length === 1) || { now, titles };
 });
 await test('a save that breaks in the middle takes nothing away', async () => {
   const c = await device();
