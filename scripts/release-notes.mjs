@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
-const parts = readFileSync('CHANGELOG.md', 'utf8').split(/^## /m).slice(1);
+const parts = readFileSync('CHANGELOG.md', 'utf8').replaceAll('\r\n', '\n').split(/^## /m).slice(1);
 const mine = parts.find((part) => part.startsWith(`${version},`));
 if (!mine) { console.error(`CHANGELOG.md has no part for ${version}.`); process.exit(1); }
 const text = mine.split('\n').slice(1).join('\n').trim().replace(/(\S)\n {2}(?=\S)/g, '$1 '); // GitHub ends a line there wherever the text does
