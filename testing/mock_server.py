@@ -26,6 +26,7 @@ MODELS = [
     {'id': 'mock/signed', 'name': 'Mock Signed', 'context_length': 128000, 'pricing': {'prompt': '0.000001', 'completion': '0.000001'}, 'supported_parameters': ['tools', 'reasoning']},
     {'id': 'mock/deep', 'name': 'Mock Deep', 'context_length': 128000, 'pricing': {'prompt': '0.000001', 'completion': '0.000001'}, 'supported_parameters': ['tools', 'reasoning']},
     {'id': 'mock/embedding-only', 'name': 'Not a chat model'},
+    {'id': 'mock/coder:batch', 'name': 'Mock Coder (batch)', 'context_length': 128000, 'pricing': {'prompt': '0.0000015', 'completion': '0.0000075'}, 'supported_parameters': ['tools', 'reasoning']},
     {'id': 'huihui_ai/deepseek-r1-abliterated:14b', 'name': 'huihui_ai/deepseek-r1-abliterated:14b'},
 ]
 # What DeepSeek R1 brings along on Ollama: a template that never mentions tools, although the model is listed with them.
