@@ -19,8 +19,9 @@ sessions along.
   the folder can no longer be changed under it.
 - **OpenRouter with one click**, in the app too. You agree on their page, and there is nothing to copy. The page suggests
   a limit of 10 dollars for the key, which you can change there.
-- A browser may cut the connection to its store, as phones do with pages in the background. Planaria opens a new one then,
-  and saves what was being saved. Where a browser keeps nothing at all, the page says so and what to do.
+- **Words that could not be saved stay.** A browser can be full, or cut the connection to its store, as phones do with
+  pages in the background. Planaria saves again then. If the conversation went on in another window meanwhile, both
+  versions stay. Before, the words of one of them could be lost. Where a browser keeps nothing at all, the page says so.
 - The guides on the project page have a look of their own, also in the dark, and load nothing from other addresses.
 
 ## 0.2.0, 2026-12-26

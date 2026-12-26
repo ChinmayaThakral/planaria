@@ -64,6 +64,9 @@ async function device({ ready = true, ...options } = {}) {
   const sent = [];
   context.on('request', (r) => { sent.push(r.url()); if (/\/api\/local/.test(r.url())) problems.push('It asked for a server on this computer'); });
   await context.route((url) => /^https?:$/.test(url.protocol) && !['localhost', '127.0.0.1'].includes(url.hostname), (route) => { problems.push(`This would have left the computer: ${route.request().url()}`); route.abort(); });
+  return windowIn(context, sent);
+}
+async function windowIn(context, sent) {
   const page = await context.newPage();
   page.on('pageerror', (e) => problems.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !expected?.test(m.text())) problems.push(m.text().slice(0, 300)); });
@@ -80,7 +83,17 @@ async function device({ ready = true, ...options } = {}) {
   const titles = () => page.evaluate(() => [...document.querySelectorAll('[data-testid="session-row"]')].map((x) => x.textContent.trim()).filter((x) => x !== 'New session'));
   const toasts = async () => (await at('toast').allTextContents()).join(' / ');
   const tab = async (id) => { if (!await at('pane').count()) await at('toggle-pane').click(); await at(`tab-${id}`).click(); };
-  return { page, at, until, said, idle, ask, menu, save, open, titles, toasts, tab, sent, context };
+  // The words of every conversation in the store, read past the app.
+  const kept = () => page.evaluate(() => new Promise((done) => {
+    const r = indexedDB.open('planaria', 1);
+    r.onsuccess = () => {
+      const tx = r.result.transaction(['sessions', 'items']);
+      const [heads, items] = ['sessions', 'items'].map((x) => tx.objectStore(x).getAll());
+      const keys = tx.objectStore('items').getAllKeys();
+      tx.oncomplete = () => { r.result.close(); const by = new Map(items.result.map((it, i) => [keys.result[i].join(), it])); done(heads.result.filter((s) => s.order?.length).map((s) => s.order.map((id) => by.get(`${s.id},${id}`)?.text ?? 'MISSING').join(' '))); };
+    };
+  }));
+  return { page, at, until, said, idle, ask, menu, save, open, titles, toasts, tab, kept, sent, context };
 }
 let who = null; // whose toasts tell more when a test fails
 const test = async (name, run) => {
@@ -378,12 +391,68 @@ for (const [when, cut] of [
   await sleep(700);
   await c.page.evaluate(cut);
   await c.ask('remember PAPAYA');
-  const kept = await c.until(() => c.page.evaluate(() => new Promise((done) => { // read past the app
-    const r = indexedDB.open('planaria', 1);
-    r.onsuccess = () => { const all = r.result.transaction('items').objectStore('items').getAll(); all.onsuccess = () => { const text = JSON.stringify(all.result); r.result.close(); done(text.includes('PAPAYA') && text); }; };
-  })), 'the new words in the store');
+  const kept = await c.until(async () => { const text = (await c.kept()).join(); return text.includes('PAPAYA') && text; }, 'the new words in the store');
   const said = await c.toasts();
   return (kept.includes('MANGO') && !said.includes('saved')) || { said, kept };
+});
+// The browser has no room for what is new in the first window, and the second one goes on from the older version.
+for (const [when, then] of [
+  ['when there is room again', async (a) => {
+    const save = () => a.page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await save(); // still full, so the second version cannot be kept yet either
+    await sleep(500);
+    await a.page.evaluate(() => window.roomy());
+    await save();
+  }],
+  ['when you write in the first window again', async (a) => {
+    await a.page.evaluate(() => window.roomy());
+    await a.at('composer-input').fill('remember LEMON');
+    await a.at('send').click();
+    await a.until(async () => await a.at('composer-input').inputValue() === 'remember LEMON' && (await a.titles()).length === 2, 'your message in the box, and both versions');
+    await a.at('send').click();
+    return ['MANGO', 'PAPAYA', 'LEMON'];
+  }],
+  ['when the first window is closed', async (a, b) => { await a.page.goto(`${APP}icon.svg`); await b.page.reload(); await b.at('app').waitFor(); }],
+]) await test(`words that could not be saved stay, also after another window went on: ${when}`, async () => {
+  const a = await device();
+  who = a;
+  await a.ask('remember MANGO');
+  await sleep(700);
+  await a.page.evaluate(() => {
+    const { commit } = IDBTransaction.prototype;
+    window.roomy = () => { IDBTransaction.prototype.commit = commit; };
+    IDBTransaction.prototype.commit = function full() { Object.defineProperty(this, 'error', { get: () => new DOMException('The quota has been exceeded.', 'QuotaExceededError') }); this.abort(); };
+  });
+  await a.ask('remember PAPAYA');
+  await a.until(async () => (await a.toasts()).includes('has no room left'), 'a word about it');
+  const b = await windowIn(a.context, a.sent);
+  await b.until(async () => (await b.said()).includes('MANGO'), 'the conversation in the second window');
+  await b.ask('remember KIWI');
+  await sleep(700);
+  const first = await then(a, b) || ['MANGO', 'PAPAYA'];
+  const has = (text, words) => ['MANGO', 'PAPAYA', 'LEMON', 'KIWI'].every((w) => text.includes(w) === words.includes(w)) && !text.includes('MISSING');
+  let now = [];
+  try { return await b.until(async () => { now = await b.kept(); return now.length === 2 && now.some((x) => has(x, first)) && now.some((x) => has(x, ['MANGO', 'KIWI'])); }, 'both versions'); } catch (e) { return { why: e.message, now }; }
+});
+await test('a save that breaks in the middle takes nothing away', async () => {
+  const c = await device();
+  who = c;
+  await c.ask('remember MANGO');
+  await sleep(700);
+  await c.page.evaluate(() => { // once at the end, so that the next save writes all of it again, and that one breaks at the first record
+    const { commit } = IDBTransaction.prototype;
+    IDBTransaction.prototype.commit = function cut() {
+      IDBTransaction.prototype.commit = commit;
+      IDBObjectStore.prototype.put = () => { throw new DOMException('It cannot be cloned.', 'DataCloneError'); };
+      Object.defineProperty(this, 'error', { get: () => new DOMException('The quota has been exceeded.', 'QuotaExceededError') });
+      this.abort();
+    };
+  });
+  await c.ask('remember PAPAYA');
+  await c.page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await sleep(500);
+  const now = await c.kept();
+  return (now.length === 1 && now[0].includes('MANGO') && !now[0].includes('MISSING')) || { now };
 });
 await test('when a browser lets no website store anything, the page says what to do', async () => {
   const c = await device();
