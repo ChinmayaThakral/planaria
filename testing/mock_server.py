@@ -302,7 +302,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header('Content-Type', kind)
         origin = self.headers.get('Origin', '')
-        if re.match(r'^http://(localhost|127\.0\.0\.1)(:\d+)?$', origin):
+        if re.match(r'^(http://(localhost|127\.0\.0\.1)(:\d+)?|https://planaria\.test)$', origin):
             self.send_header('Access-Control-Allow-Origin', origin)
             self.send_header('Access-Control-Allow-Headers', 'authorization, content-type')
             self.send_header('Access-Control-Expose-Headers', 'Retry-After, X-RateLimit-Reset')

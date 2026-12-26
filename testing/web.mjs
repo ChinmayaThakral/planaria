@@ -636,6 +636,61 @@ await test('when it cannot open what it keeps, it says so instead of looking emp
   return c.until(async () => (await c.toasts()).includes('could not open what it keeps. Reload to try again.'), 'a word about it');
 });
 
+// ---------- machines of your own, from an address with https ----------
+
+// The published page has such an address, and every browser has rules for what it may open then. Here the page has a made-up
+// one, and the files come from the server above. For Chrome, a port of this computer plays a machine in your network.
+const SITE = 'https://planaria.test';
+const NAMES = ['mac-mini', 'mac-mini.tail1234.ts.net', '100.101.102.103'];
+const NETWORK = [`--host-resolver-rules=${NAMES.map((name) => `MAP ${name} 127.0.0.1:${port}`).join(', ')}`, `--ip-address-space-overrides=127.0.0.1:${port}=local`];
+who = null;
+async function connect(address, { answer, args } = {}) {
+  const own = args && await launcher.launch({ args });
+  const context = await (own || browser).newContext({ viewport: { width: 1300, height: 850 } });
+  context.setDefaultTimeout(12_000);
+  await context.route(`${SITE}/**`, async (route) => { await route.fulfill({ response: await route.fetch({ url: route.request().url().replace(SITE, new URL(APP).origin) }) }); });
+  await context.addInitScript(() => { window.limits = []; const { timeout } = AbortSignal; AbortSignal.timeout = (ms) => { window.limits.push(ms); return timeout.call(AbortSignal, ms); }; });
+  if (answer === 'yes') await context.grantPermissions(['local-network-access'], { origin: SITE });
+  const page = await context.newPage();
+  const at = (id) => page.getByTestId(id);
+  if (answer === 'no') {
+    const chrome = await context.newCDPSession(page);
+    const { targetInfo: { browserContextId } } = await chrome.send('Target.getTargetInfo');
+    for (const name of ['loopback-network', 'local-network']) await chrome.send('Browser.setPermission', { permission: { name }, setting: 'denied', origin: SITE, browserContextId });
+  }
+  await page.goto(`${SITE}/planaria/app/`);
+  await at('notice-open-settings').click();
+  await at('machine-add').click();
+  await at('kind-openai').click();
+  await at('machine-name').fill('Mac mini');
+  await at('machine-address').fill(address);
+  await at('machine-key').fill(KEY);
+  await at('machine-save').click();
+  const result = at('machine-result').filter({ hasNotText: 'Connecting' });
+  await result.waitFor();
+  const got = { text: await result.innerText(), patient: await page.evaluate(() => window.limits.includes(60_000)) };
+  if (/found/.test(got.text)) {
+    await at('machine-done').click();
+    await at('model-option').filter({ hasText: 'Mock Coder' }).first().click();
+    await at('composer-input').fill('remember CHERRY');
+    await at('send').click();
+    await at('assistant-message').filter({ hasText: 'I will remember that.' }).waitFor();
+  }
+  await context.close();
+  await own?.close();
+  return got;
+}
+if (engine === 'webkit') await test('Safari opens no machine without https, and the app says that instead of blaming the machine', async () => { const { text } = await connect(MOCK); return text.startsWith(`Safari does not open ${MOCK} from a page like this`) || text; });
+else await test('a machine on this computer answers, once you have said yes', async () => { const got = await connect(MOCK, { answer: 'yes' }); return (/found/.test(got.text) && !got.patient) || got; });
+if (engine === 'chromium') {
+  await test('a machine in your network answers to its name, and through Tailscale', async () => { const got = await Promise.all(NAMES.map((name) => connect(`${name}:11434`, { answer: 'yes', args: NETWORK }))); return got.every((x) => /found/.test(x.text)) || got; });
+  await test('while the browser asks, there is time to answer, also for an address with https', async () => { const got = [await connect(MOCK), await connect(`https://${NAMES[1]}`, { args: NETWORK })]; return got.every((x) => x.patient && /and that you said yes when the browser asked/.test(x.text)) || got; });
+  await test('after a no, the app says where to change it', async () => {
+    const got = [await connect(MOCK, { answer: 'no' }), await connect('mac-mini:11434', { answer: 'no', args: NETWORK })];
+    return (/not to let the page reach programs on this device. You can change that/.test(got[0].text) && /reach your network/.test(got[1].text) && !got[0].patient) || got;
+  });
+}
+
 await browser.close();
 host.close();
 host.closeAllConnections();

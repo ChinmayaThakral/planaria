@@ -53,19 +53,19 @@ At a computer, take the app. It reaches your machines without any of this. For a
 
 | Your browser | What it can reach |
 |---|---|
-| Chrome, on a computer or Android | Ollama on the same computer (`http://localhost:11434`), and machines in your own network by an address such as `http://192.168.1.20:11434` or `http://mac-mini.local:11434`. [Chrome asks you first](https://developer.chrome.com/blog/local-network-access) |
-| Firefox | Ollama on the same computer |
+| Chrome, on a computer or Android | Ollama on the same computer (`http://localhost:11434`), and machines in your own network or in Tailscale by their name or address, such as `http://mac-mini:11434` or `http://192.168.1.20:11434`. [Chrome asks you first](https://developer.chrome.com/blog/local-network-access) |
+| Firefox | Ollama on the same computer. Newer versions ask you first |
 | Safari, and every browser on an iPhone | Only addresses that begin with `https://` |
 
 The server has to let the page in as well:
 
-- **Ollama:** set `OLLAMA_ORIGINS` to `https://chinmayathakral.github.io`, and for other devices `OLLAMA_HOST` to `0.0.0.0`. [Where to set it](models.md#machines-in-other-places). With `0.0.0.0`, everybody in the same network can use that machine.
+- **Ollama:** set `OLLAMA_ORIGINS` to `https://chinmayathakral.github.io`, then quit and reopen it. On a Mac that is `launchctl setenv OLLAMA_ORIGINS https://chinmayathakral.github.io` in the Terminal. On Linux and Windows it goes [to the same place as `OLLAMA_HOST`](models.md#machines-in-other-places). For other devices, also set `OLLAMA_HOST` to `0.0.0.0`. Everybody in the same network can use that machine then.
 - **LM Studio:** switch on "Enable CORS" and "Serve on local network".
 - **vLLM:** start it with `--allowed-origins '["https://chinmayathakral.github.io"]'`.
 
 For an `https://` address that only your own devices can open, [Tailscale](https://tailscale.com/docs/features/tailscale-serve) has a command: `tailscale serve --bg 11434` on the machine with Ollama. Then add the address it shows. Ollama needs `OLLAMA_HOST=0.0.0.0` for this too, because otherwise it only answers to names of its own computer.
 
-We have tried `localhost` in Chrome's engine, Firefox and Safari's engine. The rest follows from the documentation of the browsers, of Tailscale and the code of Ollama, and has not been tried. [Tell us](https://github.com/ChinmayaThakral/planaria/issues) if something is different for you.
+We have tried `localhost` from the published page in Chrome's engine, Firefox and Safari's engine, and names and addresses in a network, also those of Tailscale, in Chrome's engine. That was with a pretend machine on one computer. The rest follows from the documentation of the browsers, of Tailscale and the code of Ollama, and has not been tried. [Tell us](https://github.com/ChinmayaThakral/planaria/issues) if something is different for you.
 
 ## What is different for your safety
 
