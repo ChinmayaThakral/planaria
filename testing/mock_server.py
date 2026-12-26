@@ -110,6 +110,7 @@ def scripts(name, step, messages, tools):
         'other names': [call('Write', file_path='alias.txt', content='via alias'), {'text': 'Alias ' + last[:40]}],
         'big output': [call('run_command', command="yes 0123456789 | head -c 200000; echo THE-END"), {'text': f'Got {len(last)} characters, end seen: {"THE-END" in last}'}],
         'slow': [{'text': ' '.join(f'word{i}' for i in range(400)), 'delay': 0.05}],
+        'a while': [{'text': ' '.join(f'word{i}' for i in range(80)), 'delay': 0.05}],
         'fill': [{'text': 'Filler. ' + BIG}],
         'bare json': [{'text': 'On it.\n{"name": "list_files", "arguments": {}}\n\n{"name": "delete_file", "arguments": {"path": "notes.txt"}}\n\nAll done, the file is gone.'}, {'text': 'The bare call worked.'}],
         'quote json': [{'text': 'You wrote {"name": "delete_file", "arguments": {"path": "notes.txt"}} above, which is a tool call.'}],
