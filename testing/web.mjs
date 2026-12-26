@@ -512,6 +512,29 @@ await test('before a window goes on, it has the last words of one that was close
   let now = [];
   try { return await b.until(async () => { now = await b.kept(); return now.length === 1 && has(now[0], ['MANGO', 'PAPAYA', 'KIWI']); }, 'all of it in one'); } catch (e) { return { why: e.message, now }; }
 });
+await test('the last words of an answer that was cut off may arrive late, and hold nobody up', async () => {
+  const c = await device();
+  who = c;
+  await c.at('composer-input').fill('slow');
+  await c.at('send').click();
+  await c.until(async () => (await c.said()).includes('word12'), 'a part of the answer');
+  await c.at('stop').click();
+  await c.at('stopped-label').waitFor();
+  await c.idle();
+  await sleep(700);
+  await c.page.evaluate(() => new Promise((done) => { // what the window that was closed had saved last
+    const r = indexedDB.open('planaria', 1);
+    r.onsuccess = () => {
+      const tx = r.result.transaction(['sessions', 'items'], 'readwrite');
+      const [heads, items] = ['sessions', 'items'].map((x) => tx.objectStore(x));
+      heads.openCursor().onsuccess = ({ target: { result: at } }) => { if (at) { at.update({ ...at.value, saved: at.value.saved + 1, seen: { ...at.value.seen, elsewhere: 1 } }); at.continue(); } };
+      items.openCursor().onsuccess = ({ target: { result: at } }) => { if (at) { if (at.value.stopped) at.update({ ...at.value, text: `${at.value.text} LATE` }); at.continue(); } };
+      tx.oncomplete = () => { r.result.close(); done(); };
+    };
+  }));
+  const said = await c.ask('remember MANGO');
+  return (said.includes('LATE') && said.includes('MANGO') && !(await c.toasts())) || { said: said.slice(-300), toasts: await c.toasts() };
+});
 await test('a save that was kept although the answer about it got lost makes no second version', async () => {
   const c = await device();
   who = c;
