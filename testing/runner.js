@@ -454,6 +454,10 @@
   test('after a reload everything is still there and the reply is marked as stopped', async () => { await until(() => one('app'), 'the app'); ok(all('session-row').some((r) => r.textContent.includes('Renamed one')), 'sessions'); ok(one('stopped-label'), 'stopped label'); has(one('pill-model').title, 'mock/coder on ', 'model'); await idle(); has(text('goal'), 'slow', 'the goal too'); ok(one('goal-go'), 'which can go on'); await click('goal-drop'); has(await ask('hello'), 'Hello from', 'and it goes on'); });
   // A browser may clear what a page keeps. Here it really does, and the copy on disk has to bring everything back.
   const copies = async (what, more = {}) => (await local({ op: 'copies', what, ...more })).json(); const flat = (x) => JSON.stringify(x);
+  test('words that are not sent yet stay in the browser, and make no empty copy on disk', async () => {
+    await fresh(); await type('composer-input', 'not sent yet'); await mode('accept'); const { id } = await until(async () => { const s = await session(); return s?.mode === 'accept' && s; }, 'the new mode in the store'); await wait(1600);
+    ok(!(await copies('list')).list.some((x) => x.id === id), 'no copy'); same(localStorage.getItem(`planaria:draft:${id}`), 'not sent yet', 'the words'); await type('composer-input', ''); await mode('ask');
+  });
   test('every conversation has a copy on disk, word for word', async () => {
     await fresh(); await mode('accept'); await ask('remember QUINCE'); await ask('write file'); const s = await session(); await until(async () => (await copies('list')).list.some((x) => x.id === s.id && x.saved === s.saved), 'the copy');
     const c = await copies('read', { id: s.id }); same(flat(c.items), flat(s.items), 'every message and step'); same(c.head.title, s.title, 'the facts'); hasNot(flat(c), KEY, 'no key in it');

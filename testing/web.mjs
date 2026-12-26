@@ -122,11 +122,16 @@ await test('in a small window, no room is wasted while the note at the start is 
   return wrong.length === 0 || wrong;
 });
 await test('pulling at the edge of the page neither reloads nor leaves it', async () => { const got = await a.page.evaluate(() => [document.documentElement, document.body].map((x) => getComputedStyle(x).overscrollBehavior).join()); return got === 'none,none' || got; });
+await test('the first words are still there after a reload, before anything was sent', async () => {
+  await a.at('composer-input').fill('A first request');
+  await a.page.reload();
+  return await a.until(async () => await a.at('composer-input').inputValue() === 'A first request', 'the words') && await a.at('session-row').count() === 1;
+});
 await test('somebody who says no at OpenRouter comes back to where they were', async () => {
   await a.context.route('https://openrouter.ai/auth**', (route) => { route.fulfill({ status: 200, contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(new URL(route.request().url()).searchParams.get('callback_url'))})</script>` }); });
   await a.at('openrouter-signin').click();
   await a.until(async () => (await a.toasts().catch(() => '')).includes('OpenRouter was not connected.'), 'a word about it');
-  return a.page.url() === APP && await a.at('no-key-notice').count() === 1;
+  return a.page.url() === APP && await a.at('no-key-notice').count() === 1 && await a.at('composer-input').inputValue() === 'A first request';
 });
 await test('one click connects OpenRouter, and only this page can turn the answer into a key', async () => {
   await a.context.unroute('https://openrouter.ai/auth**');
@@ -139,7 +144,8 @@ await test('one click connects OpenRouter, and only this page can turn the answe
   await a.until(() => a.at('model-option').count(), 'the models');
   const proof = createHash('sha256').update(given.code_verifier).digest('base64url');
   const secret = await a.page.evaluate(() => sessionStorage.getItem('planaria:secret'));
-  return (asked.get('callback_url') === APP && asked.get('code_challenge_method') === 'S256' && asked.get('code_challenge') === proof && given.code === 'a-code-from-openrouter' && given.code_verifier.length >= 43 && a.page.url() === APP && secret === null) || { asked: String(asked), given, url: a.page.url(), secret };
+  const words = await a.at('composer-input').inputValue();
+  return (words === 'A first request' && asked.get('callback_url') === APP && asked.get('code_challenge_method') === 'S256' && asked.get('code_challenge') === proof && given.code === 'a-code-from-openrouter' && given.code_verifier.length >= 43 && a.page.url() === APP && secret === null) || { asked: String(asked), given, url: a.page.url(), secret, words };
 });
 await test('an answer that nobody asked for changes nothing', async () => {
   let tried = 0;
