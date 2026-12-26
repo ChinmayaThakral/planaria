@@ -1,6 +1,6 @@
 // The rules for paths and commands, without a browser and in a moment:   npm run check
 // They are the same on every system, so what Windows needs is checked on a Mac as well.
-import { fork } from 'node:child_process';
+import { execFileSync, fork } from 'node:child_process';
 import { once } from 'node:events';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -644,6 +644,15 @@ for (const [, id, name] of /MODES = \[([\s\S]*?)\n\];/.exec(core)[1].matchAll(/i
   same('a file goes on: private files next to a folder come back too', asMore(mine, items.slice(0, 3), asNew({ head, items }, base, known)).head.files, { 'x.txt': 'x' });
   same('a file goes on: how to undo a change is known here, not in the file', more.items.map((it) => it.undo?.[0].path), [undefined, undefined, 'x.txt', undefined, undefined]);
   same('a file goes on: only when it has every word', [holdsAll(items, items.slice(0, 2)), holdsAll(items.slice(1), items.slice(0, 2)), holdsAll([{ ...items[0], text: 'other' }, items[1]], items.slice(0, 2))], [true, false, false]);
+}
+
+// The text of the release page: every word of the changelog, and no line that ends in the middle of a sentence.
+{
+  const words = (text) => text.split(/\s+/).filter(Boolean).join(' ');
+  const notes = execFileSync(process.execPath, ['scripts/release-notes.mjs'], { encoding: 'utf8' });
+  const part = readFileSync('CHANGELOG.md', 'utf8').split(/^## .*$/m)[1];
+  same('release notes: every word of the changelog', words(notes).startsWith(`${words(part)} ## Install`), true);
+  same('release notes: whole sentences', notes.split('\n').filter((line) => /^ {2}\S/.test(line)), []);
 }
 
 console.log(wrong.length ? `${wrong.length} of ${done} rules are wrong:\n  ${wrong.join('\n  ')}` : `${done} rules are right`);
