@@ -111,6 +111,17 @@ const file = (text) => Object.assign(new Blob([text]), { name: 'saved' });
 const a = await device({ ready: false });
 who = a;
 await test('it starts from plain files, and asks for nothing else', async () => (await a.at('no-key-notice').innerText()).includes('light version') && a.sent.every((url) => url.startsWith(APP)));
+await test('in a small window, no room is wasted while the note at the start is cut off', async () => {
+  const wrong = [];
+  for (const [width, height] of [[1280, 600], [390, 700], [375, 553]]) {
+    await a.page.setViewportSize({ width, height });
+    const [hidden, under] = await a.page.evaluate(() => { const w = document.querySelector('.welcome'); return [w.scrollHeight - w.clientHeight, window.innerHeight - document.querySelector('.composer-wrap').lastElementChild.getBoundingClientRect().bottom]; });
+    if (hidden > 1 && under > 12) wrong.push({ width, height, hidden, under });
+  }
+  await a.page.setViewportSize({ width: 1300, height: 850 });
+  return wrong.length === 0 || wrong;
+});
+await test('pulling at the edge of the page neither reloads nor leaves it', async () => { const got = await a.page.evaluate(() => [document.documentElement, document.body].map((x) => getComputedStyle(x).overscrollBehavior).join()); return got === 'none,none' || got; });
 await test('somebody who says no at OpenRouter comes back to where they were', async () => {
   await a.context.route('https://openrouter.ai/auth**', (route) => { route.fulfill({ status: 200, contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(new URL(route.request().url()).searchParams.get('callback_url'))})</script>` }); });
   await a.at('openrouter-signin').click();

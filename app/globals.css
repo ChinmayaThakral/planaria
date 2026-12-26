@@ -32,7 +32,7 @@
 :root[data-theme="dark"] { color-scheme: dark; }
 
 * { box-sizing: border-box; margin: 0; }
-html, body { height: 100%; }
+html, body { height: 100%; overscroll-behavior: none; } /* pulling down or sideways would reload or leave the page, in the middle of an answer */
 body { background: var(--page); color: var(--ink); font: 15px/1.55 var(--sans); caret-color: var(--clay); -webkit-font-smoothing: antialiased; overflow: hidden; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { background: none; border: 0; padding: 0; cursor: pointer; text-align: start; }
@@ -139,8 +139,9 @@ h1, h2, h3, h4 { font-weight: 600; line-height: 1.3; }
 .main.fresh { position: relative; padding-top: 46px; }
 .welcome { display: grid; justify-items: center; gap: 14px; min-height: 0; padding: 4px 20px 26px; overflow-y: auto; text-align: center; }
 .welcome h2 { font: 500 34px/1.2 var(--serif); letter-spacing: -.015em; text-wrap: balance; }
-.main.fresh .composer-wrap { padding-bottom: 14vh; }
-.covered .main.fresh .composer-wrap { padding-bottom: 8px; } .covered .welcome > :is(svg, h2) { display: none; } /* there is a keyboard over the page */
+.main.fresh .composer-wrap { padding-bottom: 8px; }
+.main.fresh::after { content: ''; flex: 0 9999 calc(14vh - 8px); } /* lifts the box a little, and is the first to give way on a small screen */
+.covered .main.fresh::after, .covered .welcome > :is(svg, h2) { display: none; } /* there is a keyboard over the page */
 .notice { max-width: 480px; padding: 14px 18px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--box); }
 .notice .buttons { justify-content: center; margin-top: 10px; } .welcome .notice .buttons + p, .welcome .notice p + p { margin-top: 12px; }
 .notice .machine { text-align: left; border-top: 1px solid var(--line); } .notice p + .machine { margin-top: 12px; }
