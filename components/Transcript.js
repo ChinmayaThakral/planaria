@@ -16,6 +16,15 @@ export default function Transcript({ s }) {
   const follow = useRef(true);
   const top = useRef(0); // where the view was
   const goTo = (y) => { box.current.scrollTop = y; top.current = box.current.scrollTop; };
+  // Whoever scrolls up wants to stay there. Less room is no such wish. This also looks before the view is moved, because on
+  // a slow computer the next word may be drawn before the browser tells about the scrolling.
+  const look = () => {
+    const el = box.current;
+    const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    if (near) follow.current = true; else if (el.scrollTop < top.current) follow.current = false;
+    top.current = el.scrollTop;
+    return near;
+  };
   const [away, setAway] = useState(false);
   const r = core.rt(s.id);
   const line = core.lineOf(s);
@@ -26,24 +35,22 @@ export default function Transcript({ s }) {
   const keep = useRef(null); // how far the view was from the end before older ones were put above it
   useLayoutEffect(() => {
     const el = box.current;
+    look();
     if (keep.current?.first === first) { goTo(el.scrollHeight - keep.current.left); keep.current = null; } else if (follow.current) goTo(el.scrollHeight);
   });
   // When less room is left, as above the keyboard of a phone, the end stays in sight.
   useEffect(() => {
     const el = box.current;
-    const seen = new ResizeObserver(() => { if (follow.current) goTo(el.scrollHeight); });
+    const seen = new ResizeObserver(() => { look(); if (follow.current) goTo(el.scrollHeight); });
     seen.observe(el);
     return () => seen.disconnect();
   }, []);
   useEffect(() => { if (from > 0 && follow.current && line.length - from > 3 * SOME) setFrom(newest); }, [from, newest, line.length]);
   const older = (n) => { const el = box.current; const to = Math.max(0, first - n); keep.current = { first: to, left: el.scrollHeight - el.scrollTop }; follow.current = false; setAway(true); setFrom(to); };
   const onScroll = () => {
-    const el = box.current;
-    const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-    if (near) follow.current = true; else if (el.scrollTop < top.current) follow.current = false; // less room is no wish to stay behind
-    top.current = el.scrollTop;
+    const near = look();
     setAway(!follow.current);
-    if (first && !near && el.scrollTop < 600 && !keep.current) older(SOME);
+    if (first && !near && top.current < 600 && !keep.current) older(SOME);
   };
   const jump = () => { follow.current = true; goTo(box.current.scrollHeight); setAway(false); };
   const lanes = new Map(); // what each member of a team did

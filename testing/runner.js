@@ -430,8 +430,9 @@
     await fresh(); await on('mock/coder', 'openrouter'); await ask(Array.from({ length: 90 }, (_, i) => `line ${i}`).join('\n'));
     const box = one('transcript'); const left = () => Math.round(box.scrollHeight - box.scrollTop - box.clientHeight); const word = (n) => until(() => text('transcript').includes(`word${n} `), `word ${n}`);
     ok(box.scrollHeight > box.clientHeight + 600, 'there is something to scroll'); await say('slow'); await word(5); ok(left() < 5, `it follows, with ${left()} left`);
-    box.scrollTop -= 500; await until(() => one('jump'), 'a way back to the end'); const at = box.scrollTop; await word(40); ok(Math.abs(box.scrollTop - at) < 3, `the view went from ${at} to ${box.scrollTop}`);
-    await click('jump'); await word(60); ok(left() < 5 && !one('jump'), `it follows again, with ${left()} left`); await click('stop'); await idle();
+    box.scrollTop -= 500; await type('composer-input', 'meanwhile'); // drawn again before the browser tells about the scrolling
+    await until(() => one('jump'), 'a way back to the end'); const at = box.scrollTop; await word(40); ok(Math.abs(box.scrollTop - at) < 3, `the view went from ${at} to ${box.scrollTop}`);
+    await click('jump'); await word(60); ok(left() < 5 && !one('jump'), `it follows again, with ${left()} left`); await type('composer-input', ''); await click('stop'); await idle();
   });
   test('a conversation with damaged parts opens all the same, and nothing that was said is hidden', async () => {
     const by = { key: 'x', name: 'Mock Coder', on: 'Home PC' }; const odd = [{ id: 'odd1', type: 'user', text: 'question ONE' }, { id: 'odd2', type: 'assistant', text: { note: 'answer TWO' }, by, calls: 'x', usage: 7 }, { id: 'odd3', type: 'tool', name: 'use_team', status: 'done', output: 'output THREE', team: [{ lane: 'l1', status: 'done' }] }, { id: 'odd4', type: 'from a later version', text: 'x' }, { id: 'odd5', type: 'tool', name: 'no_such_step', args: 5, output: { a: 'FOUR' }, show: 3 }, { type: 'user' }, { id: 'odd6', type: 'user', text: 'question FIVE', images: 'x' }];
