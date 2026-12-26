@@ -21,7 +21,11 @@ jobs:
           mail=$(git log -1 --format=%ae)
           subject=$(git log -1 --format=%s)
           gh auth setup-git
-          git clone -q --depth 1 "https://github.com/$GITHUB_REPOSITORY.wiki.git" "$RUNNER_TEMP/wiki"
+          # There is no wiki until somebody saves its first page on the website.
+          if ! git clone -q --depth 1 "https://github.com/$GITHUB_REPOSITORY.wiki.git" "$RUNNER_TEMP/wiki"; then
+            echo "::warning::There is no wiki yet. Save a first page at https://github.com/$GITHUB_REPOSITORY/wiki, then run this again."
+            exit
+          fi
           rsync -a --delete --exclude=.git wiki/ "$RUNNER_TEMP/wiki/"
           cd "$RUNNER_TEMP/wiki"
           git add -A
