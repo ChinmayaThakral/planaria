@@ -1,6 +1,6 @@
 {
   "name": "planaria-code",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Switch AI models in the middle of a project without losing context. A local coding agent for DeepSeek, Qwen and other models on Ollama, for your Claude and ChatGPT plans, and any API.",
   "keywords": [
     "ai",

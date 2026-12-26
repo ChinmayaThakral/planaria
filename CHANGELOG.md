@@ -4,6 +4,18 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 1.0, the way sessions are stored may still change; if it does, the release says so and brings old
 sessions along.
 
+## 0.3.1, 2026-12-26
+
+- **Your first words stay.** What you typed before the very first message was gone after a reload. In the light version
+  that also happened when you signed in with OpenRouter in between.
+- **Signing in with OpenRouter** is possible right in the list of models, too.
+- **Your own machines from the light version.** Chrome now reaches them by a plain name such as `mac-mini`. While the
+  browser asks whether the page may do that, Planaria waits for your answer. And if a machine cannot be reached, the
+  message names the likely reason: Safari's rules, a permission that is missing, or the machine itself.
+- Clicking a notification about a conversation that you have deleted since then no longer takes the page down.
+- In a small window, the note at the start is no longer cut off while there is room left below it.
+- Pulling down on a phone, or swiping past the end of wide code, no longer reloads or leaves the page.
+
 ## 0.3.0, 2026-12-26
 
 - **A light version in the browser**, also on a phone: https://chinmayathakral.github.io/planaria/app/. There is nothing
