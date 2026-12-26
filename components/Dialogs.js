@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as core from '../lib/core.js';
 import { Icon, Mark } from './icons.js';
 import Bench from './Bench.js';
+import { OpenRouter } from './ModelPicker.js';
 
 export default function Dialogs() {
   const d = core.state.ui.dialog;
@@ -81,9 +82,6 @@ const NOTES = {
   abliteration: 'DeepSeek V4.1 Flash and others with their refusals removed. Such models may also go along with orders hidden in files and web pages, so keep approvals on.',
   venice: 'Open models that are not logged, among them DeepSeek V4.1 Flash without refusals. Models marked "anonymized" there are passed on to their makers.',
 };
-
-// One click instead of a key to copy.
-export const OpenRouter = ({ className = 'button' }) => <button type="button" className={className} data-testid="openrouter-signin" onClick={core.signInOpenrouter}>{core.state.joining ? 'Waiting for you in the other tab. Open it again' : 'Sign in with OpenRouter'}</button>;
 
 function KeyField({ p }) {
   const [editing, setEditing] = useState(false);

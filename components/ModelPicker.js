@@ -6,6 +6,9 @@ import { Icon } from './icons.js';
 const money = (perToken) => { const n = perToken * 1e6; return n === 0 ? 'free' : `$${n < 0.1 ? n.toFixed(3) : n < 10 ? n.toFixed(2) : n.toFixed(0)}`; };
 const size = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(n % 1e6 ? 1 : 0)}M` : `${Math.round(n / 1000)}k`);
 
+// One click instead of a key to copy.
+export const OpenRouter = ({ className = 'button' }) => <button type="button" className={className} data-testid="openrouter-signin" onClick={core.signInOpenrouter}>{core.state.joining ? 'Waiting for you in the other tab. Open it again' : 'Sign in with OpenRouter'}</button>;
+
 const place = (el) => {
   const { bottom, height, right } = el.getBoundingClientRect();
   if (height > bottom - 10) el.style.maxHeight = `${Math.max(140, bottom - 10)}px`;
@@ -98,7 +101,7 @@ export function ModelList({ chosen, onPick, many = null, agents = false }) {
         {recent.length > 0 && <div className="model-group"><p className="model-head">Recent</p>{recent.map(({ m, info, p }) => row(p, { ...info, id: m.id }, 'r'))}</div>}
         {state.providers.filter((p) => !(many && !agents && p.kind === 'agent')).sort((a, b) => Boolean(a.builtin) - Boolean(b.builtin)).map((p) => {
           const got = state.models[p.id];
-          if (!core.hasKey(p)) return words.length ? null : <div key={p.id} className="model-group" data-testid={`no-key-${p.id}`}><p className="model-head">{p.name}</p><div className="notice small">{p.kind === 'chatgpt' ? 'Not signed in. ' : 'No key yet. '}<button className="linkish" data-testid="notice-settings" onClick={() => core.openDialog('settings')}>Open settings</button></div></div>;
+          if (!core.hasKey(p)) return words.length ? null : <div key={p.id} className="model-group" data-testid={`no-key-${p.id}`}><p className="model-head">{p.name}</p><div className="notice small">{p.kind === 'chatgpt' ? 'Not signed in. ' : 'No key yet. '}{p.id === 'openrouter' && <><OpenRouter className="linkish" /> or </>}<button className="linkish" data-testid="notice-settings" onClick={() => core.openDialog('settings')}>{p.id === 'openrouter' ? 'open settings' : 'Open settings'}</button></div></div>;
           const all = (got?.models || []).filter((m) => fits(m, p));
           if (words.length && !all.length) return null;
           return (

@@ -44,6 +44,7 @@ const browser = await launcher.launch();
 const problems = [];
 let expected = null; // what the browser says while a test does something wrong on purpose
 let failed = 0;
+const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, ...(engine !== 'firefox' && { isMobile: true }) };
 // One device: it has a store of its own, and OpenRouter answers it with the pretend model. `sent` holds what it asked for.
 async function device({ ready = true, ...options } = {}) {
   const context = await browser.newContext({ viewport: { width: 1300, height: 850 }, acceptDownloads: true, ...options });
@@ -152,9 +153,28 @@ await test('an answer that nobody asked for changes nothing', async () => {
   a.page.on('request', (r) => { if (r.url().includes('/auth/keys')) tried++; });
   await a.page.goto(`${APP}?code=somebody-elses`);
   await a.at('app').waitFor();
-  await sleep(300);
+  await a.until(async () => (await a.toasts()).includes('began in another window'), 'a word about it');
   return (tried === 0 && a.page.url() === APP) || { tried, url: a.page.url() };
 });
+
+for (const [what, options] of [['a computer', {}], ['a phone', PHONE]]) {
+  await test(`from the first words to the first answer, on ${what}`, async () => {
+    const c = await device({ ready: false, ...options });
+    who = c;
+    await c.context.route('https://openrouter.ai/auth**', (route) => { route.fulfill({ status: 200, contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(`${new URL(route.request().url()).searchParams.get('callback_url')}?code=a-code`)})</script>` }); });
+    await c.context.route(`${MOCK}/v1/auth/keys`, (route) => { route.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' }, contentType: 'application/json', body: JSON.stringify({ key: KEY }) }); });
+    await c.at('composer-input').fill('remember CHERRY');
+    await c.at('send').click(); // nothing is connected yet
+    await c.at('menu-model').getByTestId('openrouter-signin').click();
+    await c.at('model-option').filter({ hasText: 'Mock Coder' }).first().click();
+    await c.at('send').click();
+    await c.until(async () => (await c.said()).includes('I will remember that.'), 'the answer');
+    const said = await c.said();
+    await c.context.close();
+    who = a;
+    return said.startsWith('remember CHERRY') || said;
+  });
+}
 
 // ---------- working ----------
 
@@ -282,7 +302,7 @@ const talk = [
   { id: 's4', at: 4, type: 'assistant', text: 'It is 42 now.', by },
 ];
 const fromComputer = pack({ id: 'shopshop0001', title: 'The shop', named: true, created: 1, updated: 2, folder: FOLDER, files: {}, originals: { 'shop.js': 'old' }, model: { provider: 'mhome', id: 'deepseek' }, mode: 'bypass', seen: { home: 3 }, saved: 5, order: talk.map((it) => it.id) }, talk, '0.0.0').join('');
-const phone = await device({ viewport: { width: 390, height: 844 }, hasTouch: true, ...(engine !== 'firefox' && { isMobile: true }) });
+const phone = await device(PHONE);
 await test('on a phone it fits, and says where the folder is', async () => {
   who = phone;
   await phone.open(fromComputer).catch(async () => { await phone.at('show-sidebar').click(); await phone.open(fromComputer); });
@@ -356,7 +376,7 @@ await test('what began in a browser and moved into a folder at the computer is a
 });
 
 await test('above the keyboard of an iPhone, which lies over the page, the box and the last answer stay in sight', async () => {
-  const c = await device({ viewport: { width: 390, height: 844 }, hasTouch: true, ...(engine !== 'firefox' && { isMobile: true }) });
+  const c = await device(PHONE);
   who = c;
   const visible = async (height, scale = 1) => {
     await c.page.evaluate((now) => new Promise((drawn) => {
@@ -380,7 +400,7 @@ await test('above the keyboard of an iPhone, which lies over the page, the box a
   return (zoomed.box.top > 600 && strip.box.top > 600 && strip.shown === '["composer-input",{"block":"end"}]' && fresh.box.top > 40 && fresh.box.bottom < 380 && open.title.top >= 0 && open.box.bottom < 420 && open.answer.top > open.title.bottom && open.answer.bottom < open.box.top && closed.box.top > 600 && closed.answer.bottom < closed.box.top) || { fresh, open, closed, zoomed, strip };
 });
 await test('and so do menus and dialogs, with the field you type in', async () => {
-  const c = await device({ viewport: { width: 390, height: 844 }, hasTouch: true, ...(engine !== 'firefox' && { isMobile: true }) });
+  const c = await device(PHONE);
   who = c;
   const keyboard = async (open) => { await c.page.evaluate((high) => { Object.defineProperty(window.visualViewport, 'height', { configurable: true, get: () => high }); window.visualViewport.dispatchEvent(new Event('resize')); }, open ? 420 : 844); await sleep(200); };
   const inside = (what) => c.page.evaluate((what) => { const { top, bottom } = (what === 'field' ? document.activeElement : document.querySelector(what)).getBoundingClientRect(); return top >= 0 && bottom <= 420 ? '' : `${what} is from ${Math.round(top)} to ${Math.round(bottom)}`; }, what);
