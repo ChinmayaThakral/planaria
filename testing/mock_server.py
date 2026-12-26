@@ -79,7 +79,7 @@ def scripts(name, step, messages, tools):
         'shell hello': [call('run_command', command='echo hello from the shell; pwd', purpose='Say hello'), {'text': 'It said: ' + last[:80]}],
         'shell fail': [call('run_command', command='echo bad news >&2; exit 3'), {'text': 'It failed: ' + last[:80]}],
         'shell timeout': [call('run_command', command='echo begin; sleep 30', timeout_seconds=1), {'text': 'Timed out: ' + last[:120]}],
-        'shell long': [call('run_command', command='sleep 61.5'), {'text': 'Done.'}],
+        'shell long': [call('run_command', command='sleep 61.8768'), {'text': 'Done.'}],
         'shell risky': [call('run_command', command='rm -rf ./does-not-exist'), {'text': 'Risky one finished.'}],
         'shell hidden': [call('run_command', command='echo safe\u202e # reversed'), {'text': 'Hidden one finished.'}],
         'bg start': [call('run_command', command='while true; do echo tick; sleep 0.2; done', background=True), {'text': 'Started ' + proc}],
