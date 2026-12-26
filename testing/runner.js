@@ -413,6 +413,18 @@
   reload('the page is opened again');
   test('and it is all there again', async () => { same(all('assistant-message').length >= 1, true, 'shown'); const s = await session(); same(s.items.flatMap((it) => it.calls || []).filter((c) => JSON.parse(c.args).content.length === 300_000).length, 20, 'every step, complete'); await click('open-settings'); ok(/keeps \d/.test(await until(() => text('kept'), 'how much is kept')), 'said in Settings'); await press('Escape'); await mode('ask'); });
   test('sessions: duplicate, archive, delete', async () => { const rows = () => all('session-row'); const act = async (r, what) => { r.querySelector('[data-testid="row-menu"]').click(); await wait(30); await click(what); }; const n = rows().length; const named = () => rows().find((r) => r.textContent.includes('Renamed one')); await act(named(), 'row-duplicate'); await until(() => rows().length === n + 1, 'the copy'); has(text('transcript'), 'zebra', 'copied conversation'); await act(rows().find((r) => r.classList.contains('current')), 'row-archive'); same(rows().length, n, 'left the list'); has(text('archived-toggle'), '1', 'archived'); await click('archived-toggle'); await act(rows().at(-1), 'row-delete'); await click('confirm-yes'); same(one('archived-toggle'), null, 'deleted'); await act(named(), 'row-pin'); });
+  test('a click on a notification opens its conversation, and does no harm when that is gone', async () => {
+    const real = window.Notification; const sent = [];
+    window.Notification = class { static permission = 'granted'; constructor(title, { body }) { this.body = body; sent.push(this); } close() {} };
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); Object.defineProperty(document, 'hasFocus', { configurable: true, value: () => false });
+    const tick = async (on) => { await click('open-settings'); if (one('notify').checked !== on) await click('notify'); await press('Escape'); };
+    try {
+      await tick(true); await fresh(); await ask('hello while you are away'); const { id } = await session(); const [note] = await until(() => sent.length && sent, 'the notification'); has(note.body, '"hello while you are away" is finished', 'what it says');
+      await fresh(); note.onclick(); await until(() => /while you are away/.test(text('transcript')), 'its conversation');
+      await inMenu('row-delete'); await click('confirm-yes'); await until(() => !document.querySelector(`[data-testid="session-row"][data-id="${id}"]`), 'it is gone'); note.onclick(); await wait(100); ok(one('composer-input'), 'the page is still there');
+    } finally { window.Notification = real; delete document.hidden; delete document.hasFocus; }
+    await tick(false);
+  });
   // As if another tab had said all this.
   const elsewhere = async (id, title, items, more = {}) => {
     const db = await new Promise((r) => { const o = indexedDB.open('planaria', 1); o.onsuccess = () => r(o.result); }); const tx = db.transaction(['sessions', 'items'], 'readwrite'); const model1 = JSON.parse(localStorage.getItem('planaria:settings')).lastModel;
