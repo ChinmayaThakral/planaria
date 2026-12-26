@@ -26,6 +26,13 @@ export default function Transcript({ s }) {
     const el = box.current;
     if (keep.current?.first === first) { el.scrollTop = el.scrollHeight - keep.current.left; keep.current = null; } else if (follow.current) el.scrollTop = el.scrollHeight;
   });
+  // When less room is left, as above the keyboard of a phone, the end stays in sight.
+  useEffect(() => {
+    const el = box.current;
+    const seen = new ResizeObserver(() => { if (follow.current) el.scrollTop = el.scrollHeight; });
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, []);
   useEffect(() => { if (from > 0 && follow.current && line.length - from > 3 * SOME) setFrom(newest); }, [from, newest, line.length]);
   const older = (n) => { const el = box.current; const to = Math.max(0, first - n); keep.current = { first: to, left: el.scrollHeight - el.scrollTop }; follow.current = false; setAway(true); setFrom(to); };
   const onScroll = () => {

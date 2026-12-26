@@ -28,6 +28,21 @@ const away = (e) => { if (core.state.ui.menu && !e.target.closest('.menu, .pill,
 const over = (e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); };
 const drop = (e) => { if (e.defaultPrevented || !e.dataTransfer?.files.length) return; e.preventDefault(); core.takeFiles([...e.dataTransfer.files]); };
 
+// The keyboard of an iPhone lies over the page and pushes it up, header and all. So the app takes the room that is left. On a
+// phone that lies on its side that is too little, and there the field you type in moves into sight.
+let left = 0; // the room above a keyboard, 0 without one
+const fitIn = () => {
+  const { height, scale } = window.visualViewport;
+  const root = document.documentElement;
+  const now = scale < 1.05 && root.clientHeight - height > 100 ? height : 0; // when somebody zooms in, it stays as it is
+  const fits = now > 240;
+  root.style.setProperty('--high', fits ? `${now}px` : ''); // nothing takes it away
+  root.classList.toggle('covered', fits);
+  if (fits) window.scrollTo(0, 0);
+  if (now && now !== left) document.activeElement?.scrollIntoView({ block: fits ? 'nearest' : 'end' });
+  left = now;
+};
+
 export default function Planaria() {
   useSyncExternalStore(core.subscribe, core.getVersion, () => 0);
   const [failed, setFailed] = useState(null);
@@ -37,7 +52,8 @@ export default function Planaria() {
     core.init().catch((error) => setFailed({ error }));
     const heard = [['keydown', keys], ['mousedown', away], ['dragover', over], ['drop', drop]];
     for (const [what, how] of heard) addEventListener(what, how);
-    return () => { for (const [what, how] of heard) removeEventListener(what, how); };
+    for (const what of ['resize', 'scroll']) window.visualViewport?.addEventListener(what, fitIn);
+    return () => { for (const [what, how] of heard) removeEventListener(what, how); for (const what of ['resize', 'scroll']) window.visualViewport?.removeEventListener(what, fitIn); };
   }, []);
   if (failed) throw failed.error; // app/error.js says so, instead of an empty page
   if (framed) return <p className="opening"><a href={window.location.pathname} target="_blank" rel="noreferrer">Open Planaria in a tab of its own</a></p>;

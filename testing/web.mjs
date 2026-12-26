@@ -324,6 +324,49 @@ await test('what began in a browser and moved into a folder at the computer is a
   return (note.includes(FOLDER) && again.folder === FOLDER && again.files['notes.txt'] === 'first line\nsecond line\n' && (await c.titles()).length === 1) || { note, folder: again.folder, files: again.files };
 });
 
+await test('above the keyboard of an iPhone, which lies over the page, the box and the last answer stay in sight', async () => {
+  const c = await device({ viewport: { width: 390, height: 844 }, hasTouch: true, ...(engine !== 'firefox' && { isMobile: true }) });
+  who = c;
+  const visible = async (height, scale = 1) => {
+    await c.page.evaluate((now) => { for (const [k, v] of Object.entries(now)) Object.defineProperty(window.visualViewport, k, { configurable: true, get: () => v }); window.visualViewport.dispatchEvent(new Event('resize')); }, { height, scale });
+    await sleep(200);
+    return c.page.evaluate(() => { const place = (id) => { const all = document.querySelectorAll(`[data-testid="${id}"]`); const { top, bottom } = all[all.length - 1].getBoundingClientRect(); return { top, bottom }; }; return { title: place('session-title'), box: place('composer-input'), answer: document.querySelector('[data-testid="assistant-message"]') && place('assistant-message') }; });
+  };
+  const fresh = await visible(420);
+  await visible(844);
+  for (const words of ['one', 'two', 'three', 'four', 'five', 'six']) await c.ask(words);
+  const open = await visible(420);
+  const closed = await visible(844);
+  const zoomed = await visible(420, 2); // two fingers, and no keyboard
+  await c.page.evaluate(() => { const { scrollIntoView } = Element.prototype; Element.prototype.scrollIntoView = function show(...a) { window.shown = [this.dataset.testid, ...a]; return scrollIntoView.apply(this, a); }; });
+  await c.at('composer-input').focus();
+  const strip = await visible(110); // too little for the app, so only the box can be in sight
+  strip.shown = await c.page.evaluate(() => JSON.stringify(window.shown));
+  return (zoomed.box.top > 600 && strip.box.top > 600 && strip.shown === '["composer-input",{"block":"end"}]' && fresh.box.top > 40 && fresh.box.bottom < 380 && open.title.top >= 0 && open.box.bottom < 420 && open.answer.top > open.title.bottom && open.answer.bottom < open.box.top && closed.box.top > 600 && closed.answer.bottom < closed.box.top) || { fresh, open, closed, zoomed, strip };
+});
+await test('and so do menus and dialogs, with the field you type in', async () => {
+  const c = await device({ viewport: { width: 390, height: 844 }, hasTouch: true, ...(engine !== 'firefox' && { isMobile: true }) });
+  who = c;
+  const keyboard = async (open) => { await c.page.evaluate((high) => { Object.defineProperty(window.visualViewport, 'height', { configurable: true, get: () => high }); window.visualViewport.dispatchEvent(new Event('resize')); }, open ? 420 : 844); await sleep(200); };
+  const inside = (what) => c.page.evaluate((what) => { const { top, bottom } = (what === 'field' ? document.activeElement : document.querySelector(what)).getBoundingClientRect(); return top >= 0 && bottom <= 420 ? '' : `${what} is from ${Math.round(top)} to ${Math.round(bottom)}`; }, what);
+  const wrong = [];
+  await c.at('pill-model').click();
+  await c.page.locator('[data-testid="menu-model"] input').first().focus();
+  await sleep(1000); // the list has asked all servers, and is not drawn again by itself
+  await keyboard(true);
+  wrong.push(await inside('[data-testid="menu-model"]'), await inside('field'));
+  await keyboard(false);
+  await c.page.keyboard.press('Escape');
+  await c.at('show-sidebar').click();
+  await keyboard(true);
+  wrong.push(await inside('[data-testid="sidebar"]'));
+  await keyboard(false);
+  await c.at('open-settings').click();
+  await c.page.locator('.dialog input:visible').last().focus();
+  await keyboard(true);
+  wrong.push(await inside('.dialog'), await inside('field'));
+  return wrong.every((x) => !x) || wrong.filter(Boolean).join(', ');
+});
 // Phones do this to pages in the background. How it looks from the page depends on when it happens.
 for (const [when, cut] of [
   ['while nothing is going on', () => { for (const db of window.stores.splice(0)) db.close(); }],

@@ -17,8 +17,9 @@ export function useInside(box) {
   useLayoutEffect(() => place(box.current));
   useEffect(() => {
     const again = () => { Object.assign(box.current.style, { left: '', maxHeight: '' }); place(box.current); };
-    window.addEventListener('resize', again);
-    return () => window.removeEventListener('resize', again);
+    const views = [window, window.visualViewport].filter(Boolean); // the keyboard of a phone only changes the second one
+    for (const view of views) view.addEventListener('resize', again);
+    return () => { for (const view of views) view.removeEventListener('resize', again); };
   }, [box]);
 }
 
