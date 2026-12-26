@@ -95,6 +95,7 @@ async function windowIn(context, sent) {
   }));
   return { page, at, until, said, idle, ask, menu, save, open, titles, toasts, tab, kept, sent, context };
 }
+const stored = (w, word) => w.until(async () => (await w.kept()).join().includes(word), `${word} in the store`);
 let who = null; // whose toasts tell more when a test fails
 const test = async (name, run) => {
   let why = '';
@@ -341,8 +342,12 @@ await test('above the keyboard of an iPhone, which lies over the page, the box a
   const c = await device({ viewport: { width: 390, height: 844 }, hasTouch: true, ...(engine !== 'firefox' && { isMobile: true }) });
   who = c;
   const visible = async (height, scale = 1) => {
-    await c.page.evaluate((now) => { for (const [k, v] of Object.entries(now)) Object.defineProperty(window.visualViewport, k, { configurable: true, get: () => v }); window.visualViewport.dispatchEvent(new Event('resize')); }, { height, scale });
-    await sleep(200);
+    await c.page.evaluate((now) => new Promise((drawn) => {
+      for (const [k, v] of Object.entries(now)) Object.defineProperty(window.visualViewport, k, { configurable: true, get: () => v });
+      window.visualViewport.dispatchEvent(new Event('resize'));
+      document.querySelector('[data-testid="transcript"]')?.dispatchEvent(new Event('scroll')); // one from before, which was still on its way
+      requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+    }), { height, scale });
     return c.page.evaluate(() => { const place = (id) => { const all = document.querySelectorAll(`[data-testid="${id}"]`); const { top, bottom } = all[all.length - 1].getBoundingClientRect(); return { top, bottom }; }; return { title: place('session-title'), box: place('composer-input'), answer: document.querySelector('[data-testid="assistant-message"]') && place('assistant-message') }; });
   };
   const fresh = await visible(420);
@@ -388,7 +393,7 @@ for (const [when, cut] of [
   const c = await device();
   who = c;
   await c.ask('remember MANGO');
-  await sleep(700);
+  await stored(c, 'MANGO');
   await c.page.evaluate(cut);
   await c.ask('remember PAPAYA');
   const kept = await c.until(async () => { const text = (await c.kept()).join(); return text.includes('PAPAYA') && text; }, 'the new words in the store');
@@ -437,14 +442,14 @@ for (const [when, then, atOnce] of [
   const a = await device();
   who = a;
   await a.ask('remember MANGO');
-  await sleep(700);
+  await stored(a, 'MANGO');
   await full(a, atOnce);
   await a.ask('remember PAPAYA');
   await a.until(async () => (await a.toasts()).includes('has no room left'), 'a word about it');
   const b = await windowIn(a.context, a.sent);
   await b.until(async () => (await b.said()).includes('MANGO'), 'the conversation in the second window');
   await b.ask('remember KIWI');
-  await sleep(700);
+  await stored(b, 'KIWI');
   const first = await then(a, b) || ['MANGO', 'PAPAYA'];
   let now = [];
   try { return await b.until(async () => { now = await b.kept(); return now.length === 2 && now.some((x) => has(x, first)) && now.some((x) => has(x, ['MANGO', 'KIWI'])); }, 'both versions'); } catch (e) { return { why: e.message, now }; }
@@ -459,7 +464,7 @@ for (const [when, then, atOnce] of [
   const a = await device();
   who = a;
   await a.ask('remember MANGO');
-  await sleep(700);
+  await stored(a, 'MANGO');
   await full(a, atOnce);
   await a.menu('row-rename');
   await a.at('rename-input').fill('Fruit');
@@ -468,7 +473,7 @@ for (const [when, then, atOnce] of [
   const b = await windowIn(a.context, a.sent);
   await b.until(async () => (await b.said()).includes('MANGO'), 'the conversation in the second window');
   await b.ask('remember KIWI');
-  await sleep(700);
+  await stored(b, 'KIWI');
   await then(a, b);
   await sleep(700);
   const now = await b.kept();
@@ -487,7 +492,7 @@ await test('a file that could not be saved takes nothing away from a window that
   await d.open(saved);
   await d.until(async () => (await d.said()).includes('MANGO'), 'the same in the second window');
   await d.ask('remember KIWI');
-  await sleep(700);
+  await stored(d, 'KIWI');
   await roomy(c);
   await sleep(700);
   const now = await d.kept();
@@ -496,7 +501,7 @@ await test('a file that could not be saved takes nothing away from a window that
 await test('before a window goes on, it has the last words of one that was closed and could not save them', async () => {
   const a = await device();
   await a.ask('remember MANGO');
-  await sleep(700);
+  await stored(a, 'MANGO');
   const b = await windowIn(a.context, a.sent);
   who = b;
   await b.until(async () => (await b.said()).includes('MANGO'), 'the conversation in the second window');
@@ -539,7 +544,7 @@ await test('a save that was kept although the answer about it got lost makes no 
   const c = await device();
   who = c;
   await c.ask('remember MANGO');
-  await sleep(700);
+  await stored(c, 'MANGO');
   await c.page.evaluate(() => {
     const { commit } = IDBTransaction.prototype;
     IDBTransaction.prototype.commit = function lost() {
@@ -559,7 +564,7 @@ await test('a save that breaks in the middle takes nothing away', async () => {
   const c = await device();
   who = c;
   await c.ask('remember MANGO');
-  await sleep(700);
+  await stored(c, 'MANGO');
   await c.page.evaluate(() => { // once at the end, so that the next save writes all of it again, and that one breaks at the first record
     const { commit } = IDBTransaction.prototype;
     IDBTransaction.prototype.commit = function cut() {

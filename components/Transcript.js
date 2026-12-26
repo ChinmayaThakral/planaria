@@ -14,6 +14,8 @@ const SOME = 300;
 export default function Transcript({ s }) {
   const box = useRef(null);
   const follow = useRef(true);
+  const top = useRef(0); // where the view was
+  const goTo = (y) => { box.current.scrollTop = y; top.current = box.current.scrollTop; };
   const [away, setAway] = useState(false);
   const r = core.rt(s.id);
   const line = core.lineOf(s);
@@ -24,12 +26,12 @@ export default function Transcript({ s }) {
   const keep = useRef(null); // how far the view was from the end before older ones were put above it
   useLayoutEffect(() => {
     const el = box.current;
-    if (keep.current?.first === first) { el.scrollTop = el.scrollHeight - keep.current.left; keep.current = null; } else if (follow.current) el.scrollTop = el.scrollHeight;
+    if (keep.current?.first === first) { goTo(el.scrollHeight - keep.current.left); keep.current = null; } else if (follow.current) goTo(el.scrollHeight);
   });
   // When less room is left, as above the keyboard of a phone, the end stays in sight.
   useEffect(() => {
     const el = box.current;
-    const seen = new ResizeObserver(() => { if (follow.current) el.scrollTop = el.scrollHeight; });
+    const seen = new ResizeObserver(() => { if (follow.current) goTo(el.scrollHeight); });
     seen.observe(el);
     return () => seen.disconnect();
   }, []);
@@ -38,11 +40,12 @@ export default function Transcript({ s }) {
   const onScroll = () => {
     const el = box.current;
     const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-    follow.current = near;
-    setAway(!near);
+    if (near) follow.current = true; else if (el.scrollTop < top.current) follow.current = false; // less room is no wish to stay behind
+    top.current = el.scrollTop;
+    setAway(!follow.current);
     if (first && !near && el.scrollTop < 600 && !keep.current) older(SOME);
   };
-  const jump = () => { follow.current = true; box.current.scrollTop = box.current.scrollHeight; setAway(false); };
+  const jump = () => { follow.current = true; goTo(box.current.scrollHeight); setAway(false); };
   const lanes = new Map(); // what each member of a team did
   for (const it of s.items) if (it.lane) { if (lanes.has(it.lane)) lanes.get(it.lane).push(it); else lanes.set(it.lane, [it]); }
   let who = ''; // whose work goes on
